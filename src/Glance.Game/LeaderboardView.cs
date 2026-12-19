@@ -236,7 +236,7 @@ public partial class LeaderboardView : Node2D
         var reduced = _feed.ReducedMotion;
         DrawRect(new Rect2(0, 0, 1920, 1080), Tokens.Bg);
         // the day's best map, faint, behind everything (a static ghost from the stored trace, not a replay)
-        _feed.BestMap?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.17f, showNumerals: false, inset: false);
+        _feed.BestMap?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.09f, showNumerals: false, inset: false); // faint: the table text always wins
 
         DrawRect(new Rect2(0, 0, 1920, 139), Tokens.Bg); // the ghost stays behind the table, never in the header band
         // header
@@ -291,7 +291,7 @@ public partial class LeaderboardView : Node2D
         }
         if (_rows.Count == 0)
         {
-            var plate = new Rect2(TableLeft + 40, RowTop + (3.9f * RowH), TableRight - TableLeft - 80, 92);
+            var plate = new Rect2(TableLeft, RowTop + (3.9f * RowH), TableRight - TableLeft, 92);
             DrawRect(plate, Tokens.Bg);
             DrawRect(plate, Tokens.Rule, false, 2f);
             Text(_display, "FIRST RUN SETS TODAY'S SCORE TO BEAT", new Vector2(TableLeft, plate.Position.Y + 66), 56, Tokens.Ink, TableRight - TableLeft); // caps centred in the plate
@@ -571,7 +571,7 @@ public partial class LeaderboardView : Node2D
         {
             var word = Geometry.CornerName(corner);
             Text(_body, compact ? "room today: " + word : word, new Vector2(x, y0), compact ? 34 : 46, Tokens.Alert, tw, HorizontalAlignment.Left);
-            Text(_body, string.Create(Inv, $"least-noticed in {room.TopCount} of {runs}"), new Vector2(x, y0 + (compact ? 38 : 44)), compact ? 26 : 30, Tokens.Ink, tw, HorizontalAlignment.Left);
+            Text(_body, string.Create(Inv, $"least-noticed in {room.TopCount} of {runs}"), new Vector2(x, y0 + (compact ? 38 : 40)), compact ? 26 : 30, Tokens.Ink, tw, HorizontalAlignment.Left);
             if (!compact && room.CatchRate[(int)corner] is { } there && room.RateElsewhere(corner) is { } elsewhere)
             {
                 var rates = string.Create(Inv, $"caught there {there * 100:0}%, elsewhere {elsewhere * 100:0}%");
@@ -579,13 +579,13 @@ public partial class LeaderboardView : Node2D
                 {
                     rates = string.Create(Inv, $"{there * 100:0}% there, {elsewhere * 100:0}% elsewhere");
                 }
-                Text(_body, rates, new Vector2(x, y0 + 82), 28, Tokens.Muted, tw, HorizontalAlignment.Left);
+                Text(_body, rates, new Vector2(x, y0 + 72), 26, Tokens.Muted, tw, HorizontalAlignment.Left);
             }
         }
         else
         {
             Text(_body, compact ? "room today: no single corner" : "no single corner yet", new Vector2(x, y0), compact ? 34 : 40, Tokens.Ink, tw, HorizontalAlignment.Left);
-            Text(_body, string.Create(Inv, $"across {runs} today"), new Vector2(x, y0 + (compact ? 38 : 44)), compact ? 26 : 30, Tokens.Muted, tw, HorizontalAlignment.Left);
+            Text(_body, string.Create(Inv, $"across {runs} today"), new Vector2(x, y0 + (compact ? 38 : 40)), compact ? 26 : 30, Tokens.Muted, tw, HorizontalAlignment.Left);
         }
     }
 

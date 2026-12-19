@@ -1182,7 +1182,7 @@ public partial class GameView : Node2D, IBoardFeed
     private void DrawAttract(long now)
     {
         // behind the title: today's best Field Map, or (before anyone has played) an example from a seeded bot run
-        (_bestMap ?? _exampleGhost).Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.2f, showNumerals: false);
+        (_bestMap ?? _exampleGhost).Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.2f, showNumerals: false, inset: false);
         var t = (now - _attractSinceMs) / 1000f;
         Text(_display, "GLANCE", new Vector2(0, 360), 150, Tokens.Ink, 1920);
         Text(_body, "Keep your cursor in the ring. Click when amber flashes.", new Vector2(0, 470), 34, Tokens.Ink, 1920);
@@ -1206,8 +1206,10 @@ public partial class GameView : Node2D, IBoardFeed
             DrawArc(fp, (float)Constants.FlareRadiusPolar + (k * 30f), 0, Mathf.Tau, 40, Tokens.After.WithAlpha((1f - k) * 0.8f), 2.5f, true);
         }
 
-        var pulse = 0.8f + (0.2f * Mathf.Sin(t * 3.2f));
-        Text(_display, "CLICK TO START", new Vector2(0, 900), 56, Tokens.Ink.WithAlpha(pulse), 1920); // amber is reserved for flares
+        Text(_display, "CLICK TO START", new Vector2(0, 900), 56, Tokens.Ink, 1920); // ink, not amber: amber is reserved for flares
+        var cta = _display.GetStringSize("CLICK TO START", HorizontalAlignment.Left, -1, 56).X;
+        var breath = cta * (0.35f + (0.65f * (0.5f + (0.5f * Mathf.Sin(t * 2.4f)))));
+        DrawLine(new Vector2(960 - (breath / 2), 918), new Vector2(960 + (breath / 2), 918), Tokens.Ink.WithAlpha(0.8f), 3f); // a breathing underline invites the click
         var best = _store?.BestToday;
         var line = best is null
             ? "First run sets today's score to beat"
@@ -1346,6 +1348,9 @@ public partial class GameView : Node2D, IBoardFeed
 
         // header: the printout title, the rig and the seed (any run can be replayed from its seed and clicks)
         Text(_display, "FIELD MAP", new Vector2(MapArea.Position.X, 112), 72, Tokens.Ink, 600, HorizontalAlignment.Left);
+        var fm = _display.GetStringSize("FIELD MAP", HorizontalAlignment.Left, -1, 72).X;
+        Text(_display, "GLANCE", new Vector2(MapArea.Position.X + fm + 28, 108), 36, Tokens.Muted, 200, HorizontalAlignment.Left);
+        Text(_body, "Which corner do you notice least?", new Vector2(MapArea.Position.X + fm + 150, 106), 24, Tokens.Muted, 420, HorizontalAlignment.Left);
         Text(_data, string.Create(Inv, $"{r.RefreshHz:0.##} Hz rig  ·  seed {r.Seed}"), new Vector2(mapRight - 640, 108), 20, Tokens.Muted, 640, HorizontalAlignment.Right);
         DrawLine(new Vector2(MapArea.Position.X, 132), new Vector2(mapRight, 132), Tokens.Rule, 2f);
 

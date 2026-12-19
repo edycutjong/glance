@@ -119,7 +119,10 @@ public sealed class FieldMapPainter
         // (the attract-screen ghost draws without numerals and without red: there is no headline there to explain it)
         if (named is { } wash && settle > 0 && showNumerals)
         {
-            ci.DrawRect(BracketRect(area, wash), Tokens.Alert.WithAlpha(0.08f * settle * alpha)); // tint = exactly the bracketed corner
+            foreach (var part in BracketParts(area, wash, mm))
+            {
+                ci.DrawRect(part, Tokens.Alert.WithAlpha(0.08f * settle * alpha)); // tint = exactly the bracketed field, never the minimap
+            }
         }
         ci.DrawRect(area, Tokens.Muted.WithAlpha(0.55f * alpha), false, 2f);
 
@@ -228,8 +231,11 @@ public sealed class FieldMapPainter
             {
                 var hs = Mathf.Max(36, Mathf.RoundToInt(84f * k));
                 var ss = Mathf.Max(22, Mathf.RoundToInt(44f * k));
-                ci.DrawString(display, area.Position + new Vector2(24 * k, (12 * k) + hs), Geometry.CornerName(nc).ToUpperInvariant(), HorizontalAlignment.Left, 420 * k, hs, hc.WithAlpha(ha));
                 var count = string.Create(Inv, $"{_result.Finding.Corners[(int)nc].Hits} OF 8 FLARES CAUGHT HERE");
+                var cw = Mathf.Max(display.GetStringSize(Geometry.CornerName(nc).ToUpperInvariant(), HorizontalAlignment.Left, -1, hs).X, display.GetStringSize(count, HorizontalAlignment.Left, -1, ss).X);
+                var plate = new Rect2(area.Position + new Vector2(14 * k, 10 * k), new Vector2(cw + (22 * k), hs + ss + (26 * k)));
+                ci.DrawRect(plate, Tokens.Bg.WithAlpha(0.92f * ha / Mathf.Max(hc.A, 0.001f)));
+                ci.DrawString(display, area.Position + new Vector2(24 * k, (12 * k) + hs), Geometry.CornerName(nc).ToUpperInvariant(), HorizontalAlignment.Left, 420 * k, hs, hc.WithAlpha(ha));
                 ci.DrawString(display, area.Position + new Vector2(24 * k, (22 * k) + hs + ss), count, HorizontalAlignment.Left, 420 * k, ss, hc.WithAlpha(ha));
             }
             else
@@ -355,6 +361,20 @@ public sealed class FieldMapPainter
         return caught;
     }
 
+    /// <summary>The bracketed field as rectangles: the box, or (where it would cover the minimap) an L of two boxes.</summary>
+    private static IEnumerable<Rect2> BracketParts(Rect2 area, Corner corner, Rect2 minimap)
+    {
+        var box = BracketRect(area, corner);
+        var mmg = minimap.Grow(10f * area.Size.X / 1344f);
+        if (!box.Intersects(mmg) || mmg.Position.X <= box.Position.X || mmg.Position.Y <= box.Position.Y)
+        {
+            yield return box;
+            yield break;
+        }
+        yield return new Rect2(box.Position, new Vector2(mmg.Position.X - box.Position.X, box.Size.Y));
+        yield return new Rect2(new Vector2(mmg.Position.X, box.Position.Y), new Vector2(box.End.X - mmg.Position.X, mmg.Position.Y - box.Position.Y));
+    }
+
     /// <summary>The red-ink box around a corner's six test spots (with room for their numerals).</summary>
     private static Rect2 BracketRect(Rect2 area, Corner corner)
     {
@@ -374,7 +394,6 @@ public sealed class FieldMapPainter
         var arm = 46f * k;
         var w = 4f + (6f * (1f - k) * (1f - k)); // the stamp lands heavy and settles to a 4 px rule
         // four corner brackets, like an annotation on a chart (all four, even where one lands on the minimap box)
-        _ = minimap;
         void L(Vector2 at, Vector2 dx, Vector2 dy)
         {
             ci.DrawLine(at, at + (dx * arm), col, w);
@@ -383,7 +402,19 @@ public sealed class FieldMapPainter
         L(min, Vector2.Right, Vector2.Down);
         L(new Vector2(max.X, min.Y), Vector2.Left, Vector2.Down);
         L(new Vector2(min.X, max.Y), Vector2.Right, Vector2.Up);
-        L(max, Vector2.Left, Vector2.Up);
+        var gap = 10f * area.Size.X / 1344f;
+        var mmg = minimap.Grow(gap);
+        if (box.Intersects(mmg) && mmg.Position.X > min.X && mmg.Position.Y > min.Y)
+        {
+            // the minimap belongs to no corner: the bracket steps around it (an L), so every dot inside the red ink
+            // is one of this corner's own spots and the count in the headline is the count a viewer makes
+            L(new Vector2(max.X, mmg.Position.Y), Vector2.Left, Vector2.Up);
+            L(new Vector2(mmg.Position.X, max.Y), Vector2.Left, Vector2.Up);
+        }
+        else
+        {
+            L(max, Vector2.Left, Vector2.Up);
+        }
     }
 
     public static float Ease(float u) => 1f - Mathf.Pow(1f - u, 3f);
