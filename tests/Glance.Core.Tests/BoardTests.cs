@@ -140,3 +140,46 @@ public sealed class BoardTests : IDisposable
     public void Replay_gap_is_seconds_from_field_map_to_next_countdown(long shown, long? next, double? expected) =>
         Assert.Equal(expected, Board.ReplayGapSeconds(shown, next));
 }
+
+/// <summary>P1c playtest kit: the measured columns of the playtest sheet.</summary>
+public sealed class PlaytestTests
+{
+    [Fact]
+    public void First_hit_from_the_trace_matches_the_live_click_outcomes()
+    {
+        for (ulong seed = 1; seed <= 40; seed++)
+        {
+            var run = BotPlayer.Demo(seed, BotProfile.BlindLowerRight, 60);
+            var trace = run.Trace();
+            var replay = new Run(trace.Seed, trace.RefreshHz);
+            int? expected = null;
+            foreach (var c in trace.ClicksMs)
+            {
+                if (replay.Click(c) is ClickOutcome.Hit or ClickOutcome.WarmupHit) { expected = c; break; }
+            }
+            Assert.Equal(expected, Playtest.FirstHitMs(trace));
+        }
+    }
+
+    [Fact]
+    public void No_clicks_means_no_first_hit()
+    {
+        var trace = new RunTrace(1, 7, 60, [], [3600]);
+        Assert.Null(Playtest.FirstHitMs(trace));
+    }
+
+    [Fact]
+    public void Rows_join_the_replay_gap_on_the_run_whose_map_was_shown()
+    {
+        var r = new BotPlayer(BotProfile.Perfect, 3).Play(3);
+        var t0 = new DateTimeOffset(2026, 12, 19, 12, 0, 0, TimeSpan.Zero);
+        var a = LeaderboardEntry.From(r, "A1", t0, "AMBER-OWL", null, "t", false);
+        var b = LeaderboardEntry.From(r, "B2", t0.AddMinutes(2), "CALM-FOX", "A1", "t", false);
+        var rows = Playtest.Rows([a, b], _ => r.Trace,
+            [("A1", "field_map_shown", 10_000L), ("A1", "next_run_started", 14_500L), ("B2", "field_map_shown", 90_000L)]);
+        Assert.Equal(4.5, rows[0].ReplayGapSeconds);
+        Assert.Null(rows[1].ReplayGapSeconds);
+        Assert.Equal("A1", rows[1].AgainOf);
+        Assert.NotNull(rows[0].FirstHitMs);
+    }
+}

@@ -21,6 +21,10 @@ if (args.Contains("--demo"))
 {
     return Demo.Run(ulong.Parse(Arg("--demo-seed") ?? "20261226", CultureInfo.InvariantCulture), Arg("--bot") ?? "blind-lower-right", Arg("--out"));
 }
+if (args.Contains("--playtest-report"))
+{
+    return Glance.Soak.PlaytestReport.Run(Arg("--playtest-report") ?? "", Arg("--day"));
+}
 if (args.Contains("--sessions"))
 {
     Console.Error.WriteLine("soak: not implemented yet (P1e); no numbers produced");
