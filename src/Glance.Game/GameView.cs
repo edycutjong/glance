@@ -67,6 +67,18 @@ public partial class GameView : Node2D, IBoardFeed
     // time: real monotonic clock when interactive; simulated (delta-accumulated) when a bot drives the session
     private bool _sim;
     private bool _headless;
+    // feel: procedural sound + button press feedback (P1d)
+    private Sfx? _sfx;
+    private int _countDigit;
+    private int _ringLossesHeard;
+    private int _bloomDots;
+    private bool _bloomFinal;
+    private bool _hoverAgain;
+    private bool _hoverName;
+    private long _pressAtMs = -1_000_000;
+
+    /// <summary>Cues played this process (null when headless: no audio device, no sound).</summary>
+    public IReadOnlyDictionary<string, int>? SoundLog => _sfx?.Played;
     private double _simNowMs;
 
     // bot driver
@@ -209,6 +221,11 @@ public partial class GameView : Node2D, IBoardFeed
         _body = Tokens.Body();
         _data = Tokens.Data();
         _flareTex = BuildFlareTexture();
+        if (!_headless)
+        {
+            _sfx = new Sfx { Name = "Sfx" };
+            AddChild(_sfx);
+        }
 
         _buildId = BuildId();
         OpenStore();
@@ -352,6 +369,7 @@ public partial class GameView : Node2D, IBoardFeed
             FeedRingTicks(now, InsideRing());
         }
         _session.Update(now);
+        Sound(now);
         var wall = (long)Time.GetTicksMsec();
         if (_session.State == SessionState.Attract && wall - _lastDayCheckMs > 5_000)
         {
@@ -417,12 +435,18 @@ public partial class GameView : Node2D, IBoardFeed
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb:
                 if (_session.State == SessionState.Result)
                 {
-                    if (RerollButton.HasPoint(GetGlobalMousePosition()))
+                    if (RerollOffered && RerollButton.HasPoint(GetGlobalMousePosition()))
                     {
+                        _pressAtMs = (long)Time.GetTicksMsec();
+                        _sfx?.Play(Sfx.Cue.Press);
                         Reroll();
                     }
                     else if (AgainButton.HasPoint(GetGlobalMousePosition()))
                     {
+                        if (_session.InStateMs >= Constants.ResultInputLockMs)
+                        {
+                            _sfx?.Play(Sfx.Cue.Press);
+                        }
                         _session.Again(now);
                     }
                     break;
@@ -574,6 +598,7 @@ public partial class GameView : Node2D, IBoardFeed
                 var slot = run.Schedule.Slots[run.Clicks[^1].SlotIndex];
                 var p = Geometry.Location(slot.Location);
                 _pulses.Add((new Vector2((float)p.X, (float)p.Y), now, Geometry.IsMinimap(slot.Location)));
+                _sfx?.Play(CatchCue(slot.Location));
                 break;
             case ClickOutcome.WarmupHit:
                 var t = run.Clicks[^1].TimeMs;
@@ -582,21 +607,102 @@ public partial class GameView : Node2D, IBoardFeed
                 {
                     var wp = Geometry.Location(w.Location);
                     _pulses.Add((new Vector2((float)wp.X, (float)wp.Y), now, false));
+                    _sfx?.Play(CatchCue(w.Location));
                 }
                 break;
             case ClickOutcome.FalseAlarm or ClickOutcome.CatchFalseAlarm:
                 _falseAlarmTicks.Add(now);
+                _sfx?.Play(Sfx.Cue.FalseAlarm, -3f);
                 break;
             default:
                 break; // throttled, echo, ignored: no feedback by design
         }
     }
 
+    private static Sfx.Cue CatchCue(int location) => Geometry.EccentricityRing(location) switch
+    {
+        -1 => Sfx.Cue.CatchMinimap,
+        0 => Sfx.Cue.CatchInner,
+        1 => Sfx.Cue.CatchMiddle,
+        _ => Sfx.Cue.CatchOuter,
+    };
+
+    /// <summary>
+    /// Every sound that is driven by time rather than a click: the countdown, a ring loss, the printout and its
+    /// bloom (one rising dot per caught spot), and the finding landing (a stamp for red ink, an open fifth for an
+    /// even field). Never a sound at a flare's onset.
+    /// </summary>
+    private void Sound(long now)
+    {
+        if (_sfx is null)
+        {
+            return;
+        }
+        switch (_session.State)
+        {
+            case SessionState.Countdown:
+                var digit = 3 - (int)(_session.InStateMs / 1000);
+                if (digit != _countDigit && digit is >= 1 and <= 3)
+                {
+                    _countDigit = digit;
+                    _sfx.Play(Sfx.Cue.Count);
+                }
+                break;
+            case SessionState.Playing when _session.Run is { } run:
+                if (run.RingLosses > _ringLossesHeard)
+                {
+                    _ringLossesHeard = run.RingLosses;
+                    _sfx.Play(Sfx.Cue.RingLost, -4f);
+                }
+                break;
+            case SessionState.Result when _painter is { } p:
+                var t = _reducedMotion ? float.MaxValue : now - _resultAtMs;
+                if (!_reducedMotion)
+                {
+                    while (_bloomDots < p.RevealTimesMs.Count && t >= p.RevealTimesMs[_bloomDots])
+                    {
+                        _sfx.Dot(_bloomDots, p.RevealTimesMs.Count);
+                        _bloomDots++;
+                    }
+                }
+                if (!_bloomFinal && t >= p.BloomEndMs)
+                {
+                    _bloomFinal = true;
+                    if (p.Result.Finding.Kind == FindingKind.Named || !p.Result.Ranked)
+                    {
+                        _sfx.Play(Sfx.Cue.Stamp);
+                    }
+                    else if (p.Result.Finding.Kind == FindingKind.EvenField)
+                    {
+                        _sfx.Play(Sfx.Cue.Even, -2f);
+                    }
+                }
+                var m = GetGlobalMousePosition();
+                var hA = _session.InStateMs >= Constants.ResultInputLockMs && AgainButton.HasPoint(m);
+                var hN = RerollOffered && RerollButton.HasPoint(m);
+                if ((hA && !_hoverAgain) || (hN && !_hoverName))
+                {
+                    _sfx.Play(Sfx.Cue.Hover, -6f);
+                }
+                _hoverAgain = hA;
+                _hoverName = hN;
+                break;
+            default:
+                break;
+        }
+    }
+
+    private bool RerollOffered => !_rerollUsed && _store is not null && _lastRunId is not null;
+
     private void OnStateChanged(SessionState from, SessionState to)
     {
         GD.Print(string.Create(Inv, $"STATE {from}->{to} t={NowMs()}"));
         switch (to)
         {
+            case SessionState.Playing:
+                _sfx?.Play(Sfx.Cue.Go);
+                _ringLossesHeard = 0;
+                break;
             case SessionState.Countdown:
                 if (_lastShownRunId is not null)
                 {
@@ -615,6 +721,7 @@ public partial class GameView : Node2D, IBoardFeed
                 _justIn = null;
                 _deltaLine = null;
                 _ringTicksFed = 0;
+                _countDigit = 0;
                 if (_botProfile is { } profile)
                 {
                     _botRun = BotPlayer.Demo(_session.Run!.Seed, profile, _refreshHz);
@@ -627,6 +734,13 @@ public partial class GameView : Node2D, IBoardFeed
                 }
                 break;
             case SessionState.Result:
+                _sfx?.Play(Sfx.Cue.RunEnd, -2f);
+                if (!_reducedMotion)
+                {
+                    _sfx?.Play(Sfx.Cue.Print, -3f);
+                }
+                _bloomDots = 0;
+                _bloomFinal = false;
                 if (_lastRecordedId is not null && _lastRecordedId == _lastRunId)
                 {
                     AppendEvent(_lastRecordedId, "field_map_shown");
@@ -796,6 +910,7 @@ public partial class GameView : Node2D, IBoardFeed
             SessionState.Attract when now - _attractSinceMs > 1_200 => "attract",
             SessionState.Countdown when _session.InStateMs > 2_300 => "countdown",
             SessionState.Playing when flareOn && _session.PlayMs > 20_000 => "play",
+            SessionState.Result when _painter is not null && !_captured.Contains($"s{n}-print") && now - _resultAtMs > FieldMapPainter.PrintMs * 0.55f => "print",
             SessionState.Result when _painter is not null && now - _resultAtMs > _painter.BloomEndMs * 0.45f => "bloom",
             SessionState.Result when _painter is not null && now - _resultAtMs > _painter.BloomEndMs + 1_400 => "result",
             _ => null,
@@ -803,6 +918,10 @@ public partial class GameView : Node2D, IBoardFeed
         if (key is null)
         {
             return;
+        }
+        if (s == SessionState.Result && key == "print" && now - _resultAtMs > _painter!.BloomEndMs * 0.45f)
+        {
+            key = "bloom"; // a slow frame skipped the print window: never label a bloom frame "print"
         }
         if (s == SessionState.Result && key == "bloom" && _captured.Contains($"s{n}-bloom"))
         {
@@ -1103,7 +1222,7 @@ public partial class GameView : Node2D, IBoardFeed
         Text(_data, string.Create(Inv, $"{r.RefreshHz:0.##} Hz rig  ·  seed {r.Seed}"), new Vector2(mapRight - 640, 108), 20, Tokens.Muted, 640, HorizontalAlignment.Right);
         DrawLine(new Vector2(MapArea.Position.X, 132), new Vector2(mapRight, 132), Tokens.Rule, 2f);
 
-        p.Draw(this, MapArea, t, _data, 1f, true, _display, string.Create(Inv, $"GLANCE  ·  {_callsign}  ·  seed {r.Seed}"));
+        p.Draw(this, MapArea, t, _data, 1f, true, _display, string.Create(Inv, $"GLANCE  ·  {_callsign}  ·  seed {r.Seed}"), printHead: true);
 
         // the counted sentence under the map (red ink only for a named corner)
         var sentenceAlpha = Mathf.Clamp((t - p.BloomEndMs) / 400f, 0f, 1f);
@@ -1119,18 +1238,22 @@ public partial class GameView : Node2D, IBoardFeed
         var w = 1880 - x;
         Text(_display, _callsign, new Vector2(x, 112), 50, Tokens.Ink, w, HorizontalAlignment.Left);
         Text(_body, _rankLine ?? "", new Vector2(x, 156), 26, Tokens.Muted, w, HorizontalAlignment.Left);
-        if (!_rerollUsed && _store is not null && _lastRunId is not null)
+        var pressAge = (long)Time.GetTicksMsec() - _pressAtMs;
+        if (RerollOffered || pressAge < 160)
         {
-            var hoverName = RerollButton.HasPoint(GetGlobalMousePosition());
-            if (hoverName)
+            // hover raises contrast; a press shifts the button 2 px and flashes amber (ui.md "every control answers")
+            var pressed = pressAge < 160;
+            var btn = pressed ? new Rect2(RerollButton.Position + new Vector2(0, 2), RerollButton.Size) : RerollButton;
+            var hoverName = !pressed && RerollButton.HasPoint(GetGlobalMousePosition());
+            if (pressed || hoverName)
             {
-                DrawRect(RerollButton, Tokens.Ink);
+                DrawRect(btn, pressed ? Tokens.After : Tokens.Ink);
             }
             else
             {
-                DrawRect(RerollButton, Tokens.Muted, false, 2f);
+                DrawRect(btn, Tokens.Muted, false, 2f);
             }
-            Text(_body, "NEW NAME  ↻", RerollButton.Position + new Vector2(0, 29), 22, hoverName ? Tokens.Bg : Tokens.Ink, RerollButton.Size.X);
+            Text(_body, "NEW NAME  ↻", btn.Position + new Vector2(0, 29), 22, pressed || hoverName ? Tokens.Bg : Tokens.Ink, btn.Size.X);
         }
 
         var u = Mathf.Clamp((t - p.BloomEndMs + 200) / 700f, 0f, 1f);
@@ -1145,7 +1268,17 @@ public partial class GameView : Node2D, IBoardFeed
             var (stamp, why) = r.Stamp == Stamp.Unreliable
                 ? ("UNRELIABLE", "too many false alarms to rank")
                 : ("RING LOST", "cursor outside the ring half the run");
-            Text(_display, stamp, new Vector2(x, 316), 64, Tokens.Alert, w, HorizontalAlignment.Left);
+            // the reliability stamp lands like a rubber stamp: big and faint, then down to size in red ink
+            var k = _reducedMotion ? 1f : FieldMapPainter.Ease(Mathf.Clamp((t - p.BloomEndMs) / 260f, 0f, 1f));
+            if (k > 0f)
+            {
+                var size = _display.GetStringSize(stamp, HorizontalAlignment.Left, -1, 64);
+                var pivot = new Vector2(x + (size.X / 2), 316 - 22);
+                var sc = Mathf.Lerp(1.9f, 1f, k);
+                DrawSetTransform(pivot - (pivot * sc), -0.035f * (1f - k), new Vector2(sc, sc));
+                Text(_display, stamp, new Vector2(x, 316), 64, Tokens.Alert.WithAlpha(Mathf.Lerp(0.15f, 1f, k)), w, HorizontalAlignment.Left);
+                DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+            }
             Text(_body, why, new Vector2(x, 360), 24, Tokens.Muted, w, HorizontalAlignment.Left);
         }
         var edge = Mathf.RoundToInt(Mathf.Lerp(450f, r.EdgeSpeedMs, FieldMapPainter.Ease(u)));

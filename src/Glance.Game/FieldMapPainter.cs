@@ -17,6 +17,8 @@ public sealed class FieldMapPainter
     private const float SpotRadius = 15f;
     private const float RevealSpanMs = 2_600f;
     private const float CountDownMs = 420f;
+    /// <summary>The print head's sweep down the panel before the first spot blooms (the printout "prints").</summary>
+    public const float PrintMs = 480f;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly RunResult _result;
@@ -46,15 +48,19 @@ public sealed class FieldMapPainter
         var step = _caughtSpots == 0 ? 0 : Math.Min(130f, RevealSpanMs / _caughtSpots);
         for (var k = 0; k < firstCatch.Count; k++)
         {
-            _revealAtMs[firstCatch[k].Loc] = 250f + (k * step);
+            _revealAtMs[firstCatch[k].Loc] = PrintMs + (k * step);
         }
-        BloomEndMs = 250f + (_caughtSpots * step) + CountDownMs;
+        BloomEndMs = PrintMs + (_caughtSpots * step) + CountDownMs;
+        RevealTimesMs = [.. _revealAtMs.Where(float.IsFinite).Order()];
     }
 
     /// <summary>When the last numeral has landed (the bloom takes at most 4 s).</summary>
     public float BloomEndMs { get; }
 
     public RunResult Result => _result;
+
+    /// <summary>When each caught spot lights, ascending (the sound of the bloom follows these).</summary>
+    public IReadOnlyList<float> RevealTimesMs { get; }
 
     /// <summary>Screen-space position of a location inside the map rectangle (the canvas scaled into it).</summary>
     public static Vector2 MapPoint(Rect2 area, int loc)
@@ -83,7 +89,7 @@ public sealed class FieldMapPainter
     /// <paramref name="display"/> and <paramref name="stamp"/> add the in-panel headline and the attribution line,
     /// so a cropped screenshot still says what it is and whose run it was.
     /// </summary>
-    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true, Font? display = null, string? stamp = null, bool inset = true)
+    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true, Font? display = null, string? stamp = null, bool inset = true, bool printHead = false)
     {
         var sx = area.Size.X / (float)Constants.CanvasWidth;
         var sy = area.Size.Y / (float)Constants.CanvasHeight;
@@ -238,6 +244,28 @@ public sealed class FieldMapPainter
         {
             ci.DrawString(font, area.Position + new Vector2(18, area.Size.Y - 16), stamp, HorizontalAlignment.Left, area.Size.X * 0.6f, 18, Tokens.Muted.WithAlpha(0.8f * alpha));
         }
+        if (printHead && tMs < PrintMs)
+        {
+            DrawPrintHead(ci, area, Mathf.Clamp(tMs / PrintMs, 0f, 1f), alpha);
+        }
+    }
+
+    /// <summary>
+    /// The thermal print head: everything below it is still blank paper; a warm line with a soft glow travels down
+    /// and leaves the ruled chart behind it, like the analyser printing the result.
+    /// </summary>
+    private static void DrawPrintHead(CanvasItem ci, Rect2 area, float u, float alpha)
+    {
+        var y = area.Position.Y + (area.Size.Y * Ease(u));
+        var blank = new Rect2(area.Position.X - 2, y, area.Size.X + 4, area.End.Y - y + 3);
+        ci.DrawRect(blank, Tokens.Bg);
+        ci.DrawRect(new Rect2(area.Position.X, y, area.Size.X, area.End.Y - y), Tokens.Rule.WithAlpha(0.35f * alpha), false, 1f);
+        for (var g = 0; g < 6; g++)
+        {
+            var k = 1f - (g / 6f);
+            ci.DrawRect(new Rect2(area.Position.X, y - (g * 3f), area.Size.X, 3f), Tokens.After.WithAlpha(0.05f * k * k * alpha));
+        }
+        ci.DrawLine(new Vector2(area.Position.X, y), new Vector2(area.End.X, y), Tokens.Ink.WithAlpha(0.9f * alpha), 2f);
     }
 
     private static Rect2 QuadrantRect(Rect2 area, Vector2 c, Corner corner) => corner switch
@@ -255,7 +283,7 @@ public sealed class FieldMapPainter
         var max = pts.Aggregate((a, b) => new Vector2(Mathf.Max(a.X, b.X), Mathf.Max(a.Y, b.Y))) + new Vector2(34, 46);
         var col = Tokens.Alert.WithAlpha(alpha);
         var arm = 46f * k;
-        const float w = 4f;
+        var w = 4f + (6f * (1f - k) * (1f - k)); // the stamp lands heavy and settles to a 4 px rule
         // four corner brackets, like an annotation on a chart; a corner that would fall inside the minimap box is
         // left out (the minimap belongs to no corner)
         void L(Vector2 at, Vector2 dx, Vector2 dy)
