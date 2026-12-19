@@ -67,9 +67,14 @@ public sealed record RunResult(
     int FlaresCaught,
     IReadOnlyList<double> PresentedMs,
     IReadOnlyList<bool> FlareHits,
-    RunTrace Trace)
+    RunTrace Trace,
+    IReadOnlyList<CornerCount> Eccentricity)
 {
     public bool Ranked => Stamp == Stamp.None;
+
+    /// <summary>Descriptive read-out by distance from the centre: "inner 11 of 12 · middle 9 of 11 · outer 6 of 9".</summary>
+    public string EccentricityLine() => string.Join(" · ", new[] { "inner", "middle", "outer" }
+        .Select((name, i) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} {Eccentricity[i].Hits} of {Eccentricity[i].Shown}")));
 
     /// <summary>Spots with a numeral (caught at least once).</summary>
     public int SpotsWithNumeral => BestMs.Count(b => b.HasValue);
@@ -157,6 +162,17 @@ public static class Scorer
             }
         }
         var finding = Evidence.Find(cornerHits, cornerShown, run.Seed);
+        var ringHits = new int[3];
+        var ringShown = new int[3];
+        foreach (var f in flares.Where(f => !Geometry.IsMinimap(f.Slot.Location)))
+        {
+            var e = Geometry.EccentricityRing(f.Slot.Location);
+            ringShown[e]++;
+            if (f.Hit)
+            {
+                ringHits[e]++;
+            }
+        }
 
         var rts = flares.Where(f => f.Hit).Select(f => f.ReactionMs).Order().ToArray();
         var medianRt = rts.Length == 0 ? 0 : rts.Length % 2 == 1 ? rts[rts.Length / 2] : (rts[(rts.Length / 2) - 1] + rts[rts.Length / 2]) / 2;
@@ -181,7 +197,8 @@ public static class Scorer
             flares.Count(f => f.Hit),
             flares.Select(f => f.PresentedMs).ToArray(),
             flares.Select(f => f.Hit).ToArray(),
-            run.Trace());
+            run.Trace(),
+            Enumerable.Range(0, 3).Select(e => new CornerCount(ringHits[e], ringShown[e])).ToArray());
     }
 }
 

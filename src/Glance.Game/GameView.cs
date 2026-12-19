@@ -545,7 +545,7 @@ public partial class GameView : Node2D
         var sentence = f.Kind == FindingKind.Named ? f.Sentence() + "." : "This run: " + f.Sentence() + ".";
         var col = f.Kind == FindingKind.Named ? Tokens.Alert : Tokens.Ink;
         DrawMultilineString(_body, new Vector2(MapArea.Position.X, 962), sentence, HorizontalAlignment.Left, MapArea.Size.X, 32, 2, col.WithAlpha(sentenceAlpha));
-        Text(_data, $"Minimap {r.Minimap.Hits} of {r.Minimap.Shown}   ·   {r.FlaresCaught} of 36 flares caught", new Vector2(MapArea.Position.X, 1012), 22, Tokens.Muted.WithAlpha(sentenceAlpha), MapArea.Size.X, HorizontalAlignment.Left);
+        Text(_data, $"Caught by distance from centre: {r.EccentricityLine()}   ·   minimap {r.Minimap.Hits} of {r.Minimap.Shown}   ·   {r.FlaresCaught} of 36", new Vector2(MapArea.Position.X, 1012), 22, Tokens.Muted.WithAlpha(sentenceAlpha), MapArea.Size.X, HorizontalAlignment.Left);
         Text(_body, "A game, not a medical test.", new Vector2(MapArea.Position.X, 1056), 18, Tokens.Muted, 600, HorizontalAlignment.Left);
 
         // right column: callsign, score (or stamp), edge speed, reliability box

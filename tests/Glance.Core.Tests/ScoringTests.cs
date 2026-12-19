@@ -81,6 +81,10 @@ public class ScoringTests
         Assert.Equal(r.FlaresCaught, r.Hits.Sum());
         Assert.Equal(32, r.Finding.Corners.Sum(c => c.Shown));
         Assert.Equal(4, r.Minimap.Shown);
+        Assert.Equal(32, r.Eccentricity.Sum(e => e.Shown));
+        Assert.Equal(r.Finding.PolarCaught, r.Eccentricity.Sum(e => e.Hits));
+        Assert.All(r.Eccentricity, e => Assert.InRange(e.Shown, 8, 16)); // 8 first-pass spots per ring + 0..8 re-tests
+        Assert.Matches("^inner \\d+ of \\d+ · middle \\d+ of \\d+ · outer \\d+ of \\d+$", r.EccentricityLine());
         Assert.All(r.Finding.Corners, c => Assert.Equal(8, c.Shown));
         for (var i = 0; i < 28; i++)
         {
