@@ -20,14 +20,39 @@ public static class Tokens
     /// <summary>Grid lines, panel borders, the ruled lines of the printout.</summary>
     public static readonly Color Rule = new("#262A27");
 
-    /// <summary>Condensed caps like a printout header (OFL faces vendored in P1d; system fallbacks until then).</summary>
-    public static SystemFont Display() => Font("Big Shoulders Display", "Barlow Condensed", "Arial Narrow", "Helvetica Neue Condensed Bold", "sans-serif");
-    /// <summary>Drawn for low-vision legibility, the exact skill under test.</summary>
-    public static SystemFont Body() => Font("Atkinson Hyperlegible", "Helvetica Neue", "Arial", "sans-serif");
-    /// <summary>Only for measured numerals: ms, scores, seeds, the reliability box.</summary>
-    public static SystemFont Data() => Font("IBM Plex Mono", "SF Mono", "Menlo", "monospace");
+    /// <summary>Condensed caps like a printout header: Big Shoulders Display (OFL, vendored in assets/fonts), weight 700.</summary>
+    public static Font Display() => _display ??= Vendored("BigShouldersDisplay-VF.ttf", 700, "Barlow Condensed", "Arial Narrow", "sans-serif");
+    /// <summary>Drawn for low-vision legibility, the exact skill under test: Atkinson Hyperlegible (OFL, vendored).</summary>
+    public static Font Body() => _body ??= Vendored("AtkinsonHyperlegible-Regular.ttf", 0, "Helvetica Neue", "Arial", "sans-serif");
+    /// <summary>Only for measured numerals: ms, scores, seeds, the reliability box. IBM Plex Mono Medium (OFL, vendored).</summary>
+    public static Font Data() => _data ??= Vendored("IBMPlexMono-Medium.ttf", 0, "SF Mono", "Menlo", "monospace");
 
-    private static SystemFont Font(params string[] names) => new() { FontNames = names, Antialiasing = TextServer.FontAntialiasing.Gray };
+    private static Font? _display;
+    private static Font? _body;
+    private static Font? _data;
+
+    /// <summary>True when every face came from assets/fonts (false = a system fallback was used; logged once).</summary>
+    public static bool FontsVendored { get; private set; } = true;
+
+    private static Font Vendored(string file, int weight, params string[] fallback)
+    {
+        var path = "res://assets/fonts/" + file;
+        if (ResourceLoader.Exists(path) && GD.Load<FontFile>(path) is { } f)
+        {
+            f.Antialiasing = TextServer.FontAntialiasing.Gray;
+            f.Hinting = TextServer.Hinting.Light;
+            f.SubpixelPositioning = TextServer.SubpixelPositioning.Auto;
+            if (weight <= 0)
+            {
+                return f;
+            }
+            var tag = TextServerManager.GetPrimaryInterface().NameToTag("wght");
+            return new FontVariation { BaseFont = f, VariationOpentype = new Godot.Collections.Dictionary { { tag, weight } } };
+        }
+        FontsVendored = false;
+        GD.PrintErr("GLANCE font fallback: " + path + " missing, using system " + string.Join("/", fallback));
+        return new SystemFont { FontNames = fallback, Antialiasing = TextServer.FontAntialiasing.Gray };
+    }
 
     public static Color WithAlpha(this Color c, float a) => new(c.R, c.G, c.B, c.A * a);
 }
