@@ -1,0 +1,16 @@
+# GLANCE H3 windowed real-time soak — 2026-12-19T22:03Z, commit ba13e0f, Apple M1 Max, macOS 27.2.1, 4.8.stable.mono.official.6b1d9928d, dotnet 10.0.405
+# real time, windowed play 1920x1080 + leaderboard window on screen 1, vsync OFF capped at 120 fps (so work_* excludes the vsync wait; the missed-vsync count below is not meaningful), launched through scripts/booth-run.sh, planned 4 h, ran 4.01 h wall; load average at start [9.58 13.71 17.97], at end [9.92 9.26 8.37] (this Mac also ran other jobs: frame times are measured under that load, not on an idle machine)
+# bot-driven (session API, seeded crowd), not OS mouse events; Again and idle-timeout resets alternate
+FRAMES n=1596191 refresh_hz=60 work_p50=7.49 work_p95=13.97 work_p99=16.10 work_max=564.56 over_100ms=9 missed_vsync=1199
+H3 control: a freshly opened store on the scene's own leaderboard directory holds 194 entries in 412.7 KB (2178 B/entry)
+H3: 204 sessions sampled (194 recorded runs + 10 aborted walk-aways) · LOOP PASS sessions=204 mismatches=0 back_in_attract=true live_run=False · BOT MATCH 194 / MISMATCH 0 (scene result == the bot's own Core run)
+H3 M1 as originally written (raw managed heap): FAIL — heap(100)=20.692 MB, heap(204)=21.235 MB, slope 1477.5 B/session (limits: +5 MB, 1,024 B/session); includes the board's own in-memory entries
+H3 M1 managed heap (amended: net of the board's own entries at 2178 B/entry, measured in this run) PASS — net slope -646.3 B/session (limit 1,024), net growth sessions 100→204 341.5 KB (limit 5,120)
+H3 M2 resident set PASS — RSS(100)=116.3 MB, RSS(204)=107.7 MB (ratio 0.926, limit 1.10; growth -8.5 MB, limit 50)
+H3 M3 Godot object hygiene FAIL — orphan nodes after every reset: max 0 over 204 resets; objects session 10=2293 → session 204=2346; resources 8 → 8; nodes 18 → 18 (limit: within 1%)
+H3 M4 reset time (real time, windowed: wall clock of the frame that carries the reset) PASS — all paths p95=0.51 ms (limit 250), max=79.98 ms; abort n=10 p95=0.44 max=0.44 ms; again n=96 p95=0.53 max=1.22 ms; idle-timeout n=98 p95=0.21 max=79.98 ms
+H3 M9 errors PASS — 0 Godot ERROR / unhandled-exception lines in the log
+H3 board (scene's own writes; the full M7 recomputation is H1's) PASS — 194 entries == 194 SAVED log lines, 0 unparseable lines, 0 duplicate ids, 194 traces
+H3 M12 monitor-2 lag (sampled once per second while monitor 2 paints, wall clock vs the play window's run clock) PASS — 11565 samples: gap min=10000 median=10000 max=10000 ms (required 10,000 ± 500 at every sample; 0 outside); max skip_ms=3400 (limit 6,000)
+H3 M6 frame work (process + render-setup + viewport CPU render; windowed, real time) FAIL — 1596191 frames: p50=7.49 p95=13.97 p99=16.10 max=564.56 ms (limits p95 12, p99 20); frames over 100 ms: 9 (allowed: one frame <= 250 ms per reset = 204; slowest 564.6 ms)
+H3 verdict: FAIL
