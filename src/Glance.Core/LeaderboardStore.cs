@@ -79,6 +79,12 @@ public sealed class LeaderboardStore : ILeaderboardStore
 
     public RecoveryReport Recovery { get; private set; }
 
+    /// <summary>
+    /// Crash-injection seam for the soak's H4 harness only (soak.md M8): called at each named write stage so a parent
+    /// process can <c>kill -9</c> this one at exactly that point. Null in the game and in every other caller.
+    /// </summary>
+    public Action<string>? StageHook { get; set; }
+
     /// <summary>The directory this store reads and writes.</summary>
     public string DataDirectory => _directory;
 
@@ -145,11 +151,12 @@ public sealed class LeaderboardStore : ILeaderboardStore
                 ?? throw new JsonException("Invalid leaderboard entry.");
             var line = json + "\n";
             var temporary = tracePath + ".tmp";
-            WriteDurable(temporary, trace.ToJson());
+            WriteDurable(temporary, trace.ToJson(), StageHook, "trace-temp-mid");
             File.Move(temporary, tracePath);
+            StageHook?.Invoke("trace-renamed");
             try
             {
-                AppendDurable(DayPath(_day), line);
+                AppendDurable(DayPath(_day), line, StageHook, "jsonl-mid", "jsonl-pre-fsync");
             }
             catch
             {
@@ -174,7 +181,7 @@ public sealed class LeaderboardStore : ILeaderboardStore
         if (skipMs.HasValue) { fields["skip_ms"] = skipMs.Value; }
         lock (_gate)
         {
-            AppendDurable(Path.Combine(_directory, "events.jsonl"), JsonSerializer.Serialize(fields) + "\n");
+            AppendDurable(Path.Combine(_directory, "events.jsonl"), JsonSerializer.Serialize(fields) + "\n", StageHook, "events-mid");
         }
     }
 
@@ -510,7 +517,7 @@ public sealed class LeaderboardStore : ILeaderboardStore
     {
         var path = Path.Combine(_directory, "snapshot.json");
         var temporary = path + ".tmp";
-        WriteDurable(temporary, json ?? SnapshotJson());
+        WriteDurable(temporary, json ?? SnapshotJson(), StageHook, "snapshot-temp-mid", "snapshot-temp-written");
         File.Move(temporary, path, true);
     }
 
@@ -525,14 +532,38 @@ public sealed class LeaderboardStore : ILeaderboardStore
         if (!IsValidId(id)) { throw new ArgumentException("Invalid run id.", nameof(id)); }
     }
 
-    private static void WriteDurable(string path, string content)
+    /// <summary>Writes the bytes, flushes them to the OS, then fsyncs. With a hook the write is split in two (the first
+    /// half already handed to the OS) so the H4 harness can kill the process mid-write, and a pre-fsync stage fires.</summary>
+    private static void WriteBytes(FileStream stream, string content, Action<string>? hook, string? midStage, string? preSyncStage)
     {
-        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
-        stream.Write(Encoding.UTF8.GetBytes(content));
+        var bytes = Encoding.UTF8.GetBytes(content);
+        if (hook is not null && midStage is not null && bytes.Length > 1)
+        {
+            var half = bytes.Length / 2;
+            stream.Write(bytes, 0, half);
+            stream.Flush();
+            hook(midStage);
+            stream.Write(bytes, half, bytes.Length - half);
+        }
+        else
+        {
+            stream.Write(bytes);
+        }
+        if (hook is not null && preSyncStage is not null)
+        {
+            stream.Flush();
+            hook(preSyncStage);
+        }
         stream.Flush(true);
     }
 
-    private static void AppendDurable(string path, string content)
+    private static void WriteDurable(string path, string content, Action<string>? hook = null, string? midStage = null, string? preSyncStage = null)
+    {
+        using var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
+        WriteBytes(stream, content, hook, midStage, preSyncStage);
+    }
+
+    private static void AppendDurable(string path, string content, Action<string>? hook = null, string? midStage = null, string? preSyncStage = null)
     {
         using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
         // a crash can leave an unterminated tail; end it first so the new line never glues onto it
@@ -545,7 +576,6 @@ public sealed class LeaderboardStore : ILeaderboardStore
         }
         stream.Seek(0, SeekOrigin.End);
         if (needsNewline) { stream.WriteByte((byte)'\n'); }
-        stream.Write(Encoding.UTF8.GetBytes(content));
-        stream.Flush(true);
+        WriteBytes(stream, content, hook, midStage, preSyncStage);
     }
 }

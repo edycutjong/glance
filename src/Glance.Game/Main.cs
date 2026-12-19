@@ -28,6 +28,8 @@ public partial class Main : Node2D
     private BotProfile _botProfile = BotProfile.BlindLowerRight;
     private ulong _demoSeed = 20261226;
     private int _sessions = 1;
+    private bool _soak;
+    private double _soakSeconds;
     private string? _captureDir;
     private string? _frameCsv;
     private string? _dumpSfx;
@@ -64,6 +66,16 @@ public partial class Main : Node2D
                     break;
                 case "--demo-seed" when i + 1 < args.Length:
                     _demoSeed = ulong.Parse(args[++i], CultureInfo.InvariantCulture);
+                    break;
+                case "--soak" when i + 1 < args.Length:
+                    // mixed-crowd scene soak (soak.md H2/H3): N sessions of the seeded profile mix, real store, real reset path
+                    _mode = Mode.Bot;
+                    _botProfile = BotProfile.Median;
+                    _sessions = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                    _soak = true;
+                    break;
+                case "--soak-seconds" when i + 1 < args.Length:
+                    _soakSeconds = double.Parse(args[++i], CultureInfo.InvariantCulture);
                     break;
                 case "--sessions" when i + 1 < args.Length:
                     _sessions = int.Parse(args[++i], CultureInfo.InvariantCulture);
@@ -125,7 +137,18 @@ public partial class Main : Node2D
             var game = new GameView { Name = "Game" };
             if (_mode == Mode.Bot)
             {
-                game.UseBot(_botProfile, _demoSeed, _sessions);
+                if (_soak)
+                {
+                    game.UseSoak(_demoSeed, _sessions);
+                    if (_soakSeconds > 0)
+                    {
+                        game.SoakStopAfterSeconds(_soakSeconds);
+                    }
+                }
+                else
+                {
+                    game.UseBot(_botProfile, _demoSeed, _sessions);
+                }
             }
             if (_captureDir is not null)
             {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Glance.Core;
 using Godot;
@@ -267,6 +268,10 @@ public partial class GameView : Node2D, IBoardFeed
         _session.RunAborted += () =>
         {
             GD.Print($"RUN ABORTED idle t={NowMs()}");
+            if (_soak)
+            {
+                _sessionsDone++; // an aborted walk-away is still a session of the soak (not a recorded run)
+            }
             if (_liveCurrent is not null)
             {
                 _live.RunEnded(_liveCurrent, NowMs(), completed: false);
@@ -387,6 +392,7 @@ public partial class GameView : Node2D, IBoardFeed
 
     public override void _Process(double delta)
     {
+        var soakFrameStart = Stopwatch.GetTimestamp();
         if (_sim)
         {
             _simNowMs += delta * 1000.0;
@@ -440,6 +446,10 @@ public partial class GameView : Node2D, IBoardFeed
         if (!_headless)
         {
             QueueRedraw();
+        }
+        if (_soak)
+        {
+            SoakFrameEnd(soakFrameStart);
         }
     }
 
@@ -801,6 +811,7 @@ public partial class GameView : Node2D, IBoardFeed
     private void OnStateChanged(SessionState from, SessionState to)
     {
         GD.Print(string.Create(Inv, $"STATE {from}->{to} t={NowMs()}"));
+        SoakNoteTransition(from, to);
         switch (to)
         {
             case SessionState.Playing:
@@ -835,8 +846,9 @@ public partial class GameView : Node2D, IBoardFeed
                 _deltaLine = null;
                 _ringTicksFed = 0;
                 _countDigit = 0;
-                if (_botProfile is { } profile)
+                if (_botProfile is { } profile0)
                 {
+                    var profile = _soak ? SoakBeginSession() : profile0;
                     _botRun = BotPlayer.Demo(_session.Run!.Seed, profile, _refreshHz);
                     _botRing = RingFromTrace(_botRun.Trace());
                     _botClick = 0;
@@ -875,6 +887,10 @@ public partial class GameView : Node2D, IBoardFeed
                 if (_botProfile is not null && _sessionsDone >= _sessionsWanted)
                 {
                     GD.Print(string.Create(Inv, $"LOOP {(_mismatches == 0 ? "PASS" : "FAIL")} sessions={_sessionsDone} mismatches={_mismatches} back_in_attract=true live_run={_session.Run is not null}"));
+                    if (_soak)
+                    {
+                        SoakBoardControl();
+                    }
                     if (_keyTest is not null && _mismatches == 0)
                     {
                         _keyStep = 0; // the operator-key self-test runs next, then quits
@@ -1063,6 +1079,12 @@ public partial class GameView : Node2D, IBoardFeed
         {
             case SessionState.Attract when now - _attractSinceMs >= 1_500 && _sessionsDone < _sessionsWanted:
                 _session.Click(now);
+                break;
+            case SessionState.Result when _soak:
+                SoakResult(now);
+                break;
+            case SessionState.Playing when _soak:
+                SoakPlaying(now, _session.StateStartMs, _botRun!.Trace().ClicksMs);
                 break;
             case SessionState.Playing:
                 var playStart = _session.StateStartMs;
