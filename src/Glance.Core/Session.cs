@@ -48,6 +48,9 @@ public sealed class SessionStateMachine
 
     public int RunsAborted { get; private set; }
 
+    /// <summary>Session time (ms) at which the current state began; while Playing, play time = now - StateStartMs.</summary>
+    public long StateStartMs => _stateStartMs;
+
     /// <summary>ms since the current state began.</summary>
     public long InStateMs => _nowMs - _stateStartMs;
 

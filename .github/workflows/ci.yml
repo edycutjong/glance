@@ -51,3 +51,6 @@ jobs:
 
       - name: Headless boot smoke (3,600 fixed 1/60 s frames)
         run: scripts/smoke.sh 3600
+
+      - name: Headless game loop (bot plays 3 full sessions through the real scene)
+        run: scripts/loop.sh 3
