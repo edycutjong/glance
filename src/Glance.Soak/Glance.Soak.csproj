@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- H1 logic soak (specs: 1,000 sessions, headless, no engine). P1a: entry point only; the bot and metrics land in P1e. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Glance.Soak</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Glance.Core/Glance.Core.csproj" />
+  </ItemGroup>
+</Project>

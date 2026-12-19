@@ -1,0 +1,30 @@
+; Engine configuration file.
+; Godot keeps this file; edit it through the editor where possible.
+
+config_version=5
+
+[application]
+
+config/name="GLANCE"
+config/description="A 60-second peripheral-awareness booth game with an offline second-screen leaderboard."
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
+
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+window/subwindows/embed_subwindows=false
+
+[dotnet]
+
+project/assembly_name="Glance.Game"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
