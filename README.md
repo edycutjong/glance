@@ -13,7 +13,7 @@ Made for the Cloud9 x JetBrains hackathon, Category 3 (Event Mini Game).
 - **One loop, start to finish:** attract screen → 3-2-1 → 60 s run → Field Map result → reset to attract. One input (the mouse), no tutorial.
 - **The Field Map:** where your catches and misses were, the corner you noticed least (only named when the counts back it up; otherwise an honest "even field"), your edge speed in ms, a reliability panel.
 - **Offline second-screen leaderboard:** its own native window on monitor 2 (`--second-screen N`, or the first other screen), unfocusable so the mouse stays with the game; with one monitor, press **F2** to show it between runs. Same process, same files: no server, no network.
-- **Booth-proof:** every run is fsynced before the result appears; a watchdog relaunches the game after a crash; today's board, daily archive and a CSV export are operator keys.
+- **Booth-proof:** each run is fsynced (trace, then the log line, then the snapshot) before the result screen is drawn; if the disk refuses, the result screen says "not saved" instead. A second launch on the same score folder is refused (one process per folder); a watchdog relaunches the game after a crash; today's board, daily archive and a CSV export are operator keys.
 
 ## Play it
 **From a release** (GitHub Releases: macOS, Windows, Linux; unsigned, see [Running an unsigned build](#running-an-unsigned-build)).
@@ -69,6 +69,7 @@ Verdicts: reset time, RSS, integrity, determinism, ranked integrity and error co
 - **No outside playtest yet.** The five cold-player playtests, the booth test with the Wi-Fi off, and a real second monitor at a real booth are still to be run by a human.
 - **Windows and Linux builds were never run on real hardware** (Linux ran headless in an emulated container; Windows not at all).
 - **The macOS app was only run on the machine that built it**, which has the .NET SDK installed; a clean Mac and Gatekeeper on a downloaded copy are untested.
+- **A long frame stall is smoothed, not measured.** The ring is sampled once per frame and the 60 Hz ticks that fell inside a stall are filled with the cursor position at the end of the stall (a 565 ms frame, the slowest in the soak, is about 34 of 3,600 ticks). Human input through a real mouse was never driven by the soak.
 - M6 under load and M12 from frames (above). The soak drives the game through its session API, so OS mouse input and display sleep are untested by it.
 
 ## JetBrains tools: what each did

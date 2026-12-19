@@ -5,3 +5,5 @@ before (sort + rank objects of every entry):  N=200  8.7 us/call  20,472 B/call 
 after  (one pass, no sort, returns a copy):    N=200  3.6 us/call     968 B/call   N=1000   2.0 us/call     968 B/call
 At 60 fps in attract, 94,072 B/call is about 5.6 MB/s of garbage at 1,000 entries; now about 58 KB/s.
 Equivalence with TopToday(1): unit test BestToday_is_always_the_first_row_of_TopToday_including_ties_and_withheld_runs.
+Same method, result-frame calls (once per finished run): TopToday(int.MaxValue) with the deep copy of every entry: 0.15 ms at 200 entries, 0.62 ms at 1,000; RankOf: 0.02 / 0.08 ms.
+The slowest frame of the 4 h soak was 564.56 ms: these sort costs are about 1000x too small to explain it; the synchronous fsyncs of a save (RESULT_COST record_ms in the game log) are the larger known cost; the cause stays unattributed.

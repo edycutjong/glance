@@ -298,11 +298,25 @@ public partial class GameView : Node2D, IBoardFeed
         return plus >= 0 && info!.Length > plus + 7 ? info.Substring(plus + 1, 7) : "dev";
     }
 
+    private FileStream? _dirLock;
+
     private void OpenStore()
     {
         var dir = string.IsNullOrEmpty(_dataDir) ? ProjectSettings.GlobalizePath(_botProfile is null ? "user://glance" : "user://glance-bot") : _dataDir;
         try
         {
+            // one process per data directory: the store is single-writer, and a second launch (a double-click, a demo
+            // pointed at the booth folder) would interleave writes. The OS drops the lock when the process dies, so the
+            // watchdog's relaunch after a crash is never blocked.
+            Directory.CreateDirectory(dir);
+            try
+            {
+                _dirLock = new FileStream(Path.Combine(dir, ".glance.lock"), FileMode.OpenOrCreate, System.IO.FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException)
+            {
+                throw new IOException("another GLANCE is already using " + dir);
+            }
             _store = new LeaderboardStore(dir, () => DateTimeOffset.Now);
             var rec = _store.Recovery;
             var bad = rec.TruncatedLines + rec.GarbageLines + rec.WrongVersionLines + rec.DuplicateIds;
@@ -349,6 +363,8 @@ public partial class GameView : Node2D, IBoardFeed
     }
 
     /// <summary>Re-reads today's board: bumps the version monitor 2 watches and rebuilds the ghost of the day's best human map.</summary>
+    private LeaderboardEntry? _bestEntry;
+
     private void RefreshBoard()
     {
         _boardVersion++;
@@ -356,9 +372,11 @@ public partial class GameView : Node2D, IBoardFeed
         {
             _bestMap = null;
             _bestMapId = null;
+            _bestEntry = null;
             return;
         }
         var best = _store.TopToday(int.MaxValue).Select(r => r.Entry).FirstOrDefault(e => !e.Bot || _botProfile is not null);
+        _bestEntry = best; // the attract line and the ghost map name the same run (a bot never takes a human's line)
         if (best?.Id == _bestMapId)
         {
             return;
@@ -505,6 +523,12 @@ public partial class GameView : Node2D, IBoardFeed
         switch (@event)
         {
             case InputEventMouseMotion:
+                if (_session.State == SessionState.Playing)
+                {
+                    // same as the click path: sample the ring up to now BEFORE Activity(), because Activity() can end the
+                    // run, and Run.Finish() counts every tick not yet fed as "outside the ring"
+                    FeedRingTicks(now, InsideRing());
+                }
                 _session.Activity(now);
                 break;
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb:
@@ -1272,7 +1296,7 @@ public partial class GameView : Node2D, IBoardFeed
         var cta = _display.GetStringSize("CLICK TO START", HorizontalAlignment.Left, -1, 56).X;
         var breath = cta * (0.35f + (0.65f * (0.5f + (0.5f * Mathf.Sin(t * 2.4f)))));
         DrawLine(new Vector2(960 - (breath / 2), 918), new Vector2(960 + (breath / 2), 918), Tokens.Ink.WithAlpha(0.8f), 3f); // a breathing underline invites the click
-        var best = _store?.BestToday;
+        var best = _bestEntry;
         var line = best is null
             ? "First run sets today's score to beat"
             : string.Create(Inv, $"Today's best  {best.Score}  ·  {best.Callsign}");
@@ -1402,7 +1426,10 @@ public partial class GameView : Node2D, IBoardFeed
 
     private void DrawResult(long now)
     {
-        var p = _painter!;
+        if (_painter is not { } p)
+        {
+            return; // the Result state is entered before the run's painter exists (RunFinished fires after the state change)
+        }
         var r = p.Result;
         var t = _reducedMotion ? p.BloomEndMs + 2_000f : (float)(now - _resultAtMs);
         var bloomDone = t >= p.BloomEndMs;
