@@ -1,0 +1,67 @@
+{
+  "note": "bot run, a stress model, not a human; captioned \u0022bot run (seed N)\u0022 wherever shown",
+  "seed": 20261226,
+  "bot": "blind-lower-right",
+  "refresh_hz": 60,
+  "score": 487,
+  "stamp": "None",
+  "det": 0.3014,
+  "fix": 0.8303,
+  "fa": 0,
+  "ring_losses": 2,
+  "edge_ms": 172,
+  "caught": 25,
+  "finding": "Even field this run: no corner stood out (3 \u00B7 7 \u00B7 7 \u00B7 5 of 8)",
+  "corner_counts": [
+    [
+      3,
+      8
+    ],
+    [
+      7,
+      8
+    ],
+    [
+      7,
+      8
+    ],
+    [
+      5,
+      8
+    ]
+  ],
+  "minimap": [
+    3,
+    4
+  ],
+  "dbest_ms": [
+    250,
+    null,
+    150,
+    217,
+    167,
+    333,
+    null,
+    300,
+    183,
+    167,
+    200,
+    null,
+    133,
+    167,
+    200,
+    100,
+    null,
+    null,
+    117,
+    117,
+    133,
+    250,
+    183,
+    217,
+    217,
+    null,
+    133,
+    350
+  ]
+}
