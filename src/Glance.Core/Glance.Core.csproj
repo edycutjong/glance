@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure game logic: no Godot reference, no clock, no file system, no network (architecture key invariant 4). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Glance.Core</RootNamespace>
+  </PropertyGroup>
+</Project>
