@@ -227,8 +227,11 @@ public sealed class Run
         }
         if (_recentFalseAlarms.Count > Constants.ThrottleMaxFalseAlarms)
         {
-            // the window that now holds > 3 false alarms runs from its oldest one; input stays throttled until it closes
-            _throttledUntilMs = Math.Max(_throttledUntilMs, _recentFalseAlarms.Peek() + Constants.ThrottleWindowMs);
+            // The latest 5 s window that holds > 3 false alarms starts at the 4th most recent one; input stays
+            // throttled for the rest of it. Throttled clicks are false alarms too, so steady spam re-arms the
+            // throttle and never resolves a flare, while an honest burst costs at most the rest of one window.
+            var anchor = _recentFalseAlarms.ElementAt(_recentFalseAlarms.Count - (Constants.ThrottleMaxFalseAlarms + 1));
+            _throttledUntilMs = Math.Max(_throttledUntilMs, anchor + Constants.ThrottleWindowMs);
         }
     }
 

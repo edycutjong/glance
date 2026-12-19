@@ -567,11 +567,16 @@ public partial class GameView : Node2D
             DrawMultilineString(_display, new Vector2(x, 300), stamp, HorizontalAlignment.Left, w, 52, 2, Tokens.Alert);
         }
         var edge = Mathf.RoundToInt(Mathf.Lerp(450f, r.EdgeSpeedMs, FieldMapPainter.Ease(u)));
-        if (u > 0)
+        if (u > 0 && r.Ranked)
         {
             Text(_data, $"Edge speed {edge} ms", new Vector2(x, 420), 34, Tokens.After.Lerp(Tokens.Ink, u), w, HorizontalAlignment.Left);
+            Text(_body, "lower is sharper", new Vector2(x, 456), 20, Tokens.Muted, w, HorizontalAlignment.Left);
         }
-        Text(_body, "lower is sharper", new Vector2(x, 456), 20, Tokens.Muted, w, HorizontalAlignment.Left);
+        else if (!r.Ranked)
+        {
+            // a stamped run's numbers are not comparable: the edge speed is withheld with the score
+            Text(_data, "Edge speed —", new Vector2(x, 420), 34, Tokens.Muted, w, HorizontalAlignment.Left);
+        }
 
         var box = new Rect2(x, 494, w, 236);
         DrawRect(box, Tokens.Rule, false, 2f);

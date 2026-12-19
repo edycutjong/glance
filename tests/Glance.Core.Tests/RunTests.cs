@@ -84,6 +84,41 @@ public class RunTests
     }
 
     [Fact]
+    public void Steady_spam_stays_throttled_and_stops_catching_flares()
+    {
+        var run = NewRun();
+        var outcomes = new List<(int T, ClickOutcome O)>();
+        for (var t = 6_000; t < 60_000; t += 300)
+        {
+            outcomes.Add((t, run.Click(t)));
+        }
+        var afterFirstTrigger = outcomes.SkipWhile(o => o.O != ClickOutcome.Throttled).ToList();
+        Assert.NotEmpty(afterFirstTrigger);
+        Assert.DoesNotContain(afterFirstTrigger, o => o.O == ClickOutcome.Hit);
+        Assert.True(run.Flares.Count(f => f.Hit) <= 4, $"spam caught {run.Flares.Count(f => f.Hit)} flares");
+    }
+
+    [Fact]
+    public void An_honest_burst_of_four_false_alarms_costs_only_the_rest_of_that_window()
+    {
+        var run = NewRun();
+        var target = run.Schedule.Slots.Last(s => s.IsFlare && s.OnsetMs < 50_000);
+        // four false alarms 6..8 s before the target (outside every window), then nothing: the throttle must be over
+        var fa = new List<int>();
+        for (var t = target.OnsetMs - 8_000; fa.Count < 4 && t < target.OnsetMs - 5_200; t += 41)
+        {
+            if (!run.Schedule.Slots.Any(s => t - s.OnsetMs >= 120 && t <= s.WindowEndMs))
+            {
+                fa.Add(t);
+            }
+        }
+        Assert.Equal(4, fa.Count);
+        fa.ForEach(t => run.Click(t));
+        Assert.False(run.ThrottledAt(target.OnsetMs + 300));
+        Assert.Equal(ClickOutcome.Hit, run.Click(target.OnsetMs + 300));
+    }
+
+    [Fact]
     public void Warmup_clicks_get_feedback_but_no_score_and_other_early_clicks_are_free()
     {
         var run = NewRun();
