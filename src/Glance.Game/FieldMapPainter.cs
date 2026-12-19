@@ -119,8 +119,7 @@ public sealed class FieldMapPainter
         // (the attract-screen ghost draws without numerals and without red: there is no headline there to explain it)
         if (named is { } wash && settle > 0 && showNumerals)
         {
-            var q = QuadrantRect(area, c, wash);
-            ci.DrawRect(q, Tokens.Alert.WithAlpha(0.07f * settle * alpha));
+            ci.DrawRect(BracketRect(area, wash), Tokens.Alert.WithAlpha(0.08f * settle * alpha)); // tint = exactly the bracketed corner
         }
         ci.DrawRect(area, Tokens.Muted.WithAlpha(0.55f * alpha), false, 2f);
 
@@ -142,7 +141,7 @@ public sealed class FieldMapPainter
                 var e = _result.Eccentricity[ring];
                 var name = ring switch { 0 => "INNER", 1 => "MIDDLE", _ => "OUTER" };
                 var label = string.Create(Inv, $"{name} {e.Hits}/{e.Shown}");
-                ci.DrawString(font, c + new Vector2(-120, -by + 26), label, HorizontalAlignment.Center, 240, 20, Tokens.Muted.WithAlpha(alpha * (0.35f + (0.65f * settle))));
+                ci.DrawString(font, c + new Vector2(-120, -by + 26), label, HorizontalAlignment.Center, 240, 22, Tokens.Muted.WithAlpha(alpha * (0.55f + (0.45f * settle))));
             }
         }
 
@@ -174,7 +173,7 @@ public sealed class FieldMapPainter
             var lit = _result.BestMs[loc] is not null && since >= 0;
             // once a corner is named, everything outside it steps back; caught spots stay clearly amber,
             // so missed (grey) remains the only low-contrast mark on the map
-            var dim = named is { } nq && Geometry.CornerOf(loc) != nq ? Mathf.Lerp(1f, lit ? 0.62f : 0.4f, settle) : 1f;
+            var dim = named is { } nq && Geometry.CornerOf(loc) != nq ? Mathf.Lerp(1f, lit ? 1f : 0.55f, settle) : 1f;
             var a = alpha * dim;
             if (lit)
             {
@@ -222,7 +221,22 @@ public sealed class FieldMapPainter
             var head = Headline();
             var hc = named is not null ? Tokens.Alert : _result.Finding.Kind == FindingKind.EvenField ? Tokens.Ink : Tokens.Muted;
             var ha = alpha * Mathf.Clamp((tMs - BloomEndMs + 150) / 350f, 0f, 1f);
-            ci.DrawString(display, area.Position + new Vector2(24, 68), head, HorizontalAlignment.Left, area.Size.X * 0.6f, 56, hc.WithAlpha(ha));
+            // the verdict is the biggest words on the printout (scaled with the map: result screen, card, panel)
+            // a named corner takes two lines in the empty top-left of the chart: the corner, then its count
+            var k = area.Size.X / 1344f;
+            if (named is { } nc)
+            {
+                var hs = Mathf.Max(36, Mathf.RoundToInt(84f * k));
+                var ss = Mathf.Max(22, Mathf.RoundToInt(44f * k));
+                ci.DrawString(display, area.Position + new Vector2(24 * k, (12 * k) + hs), Geometry.CornerName(nc).ToUpperInvariant(), HorizontalAlignment.Left, 420 * k, hs, hc.WithAlpha(ha));
+                var count = string.Create(Inv, $"{_result.Finding.Corners[(int)nc].Hits} OF 8 FLARES CAUGHT HERE");
+                ci.DrawString(display, area.Position + new Vector2(24 * k, (22 * k) + hs + ss), count, HorizontalAlignment.Left, 420 * k, ss, hc.WithAlpha(ha));
+            }
+            else
+            {
+                var hs = Mathf.Max(30, Mathf.RoundToInt(56f * k));
+                ci.DrawString(display, area.Position + new Vector2(24 * k, (12 * k) + hs), head, HorizontalAlignment.Left, area.Size.X * 0.56f, hs, hc.WithAlpha(ha));
+            }
         }
         if (display is not null && showNumerals)
         {
@@ -341,30 +355,28 @@ public sealed class FieldMapPainter
         return caught;
     }
 
-    private static Rect2 QuadrantRect(Rect2 area, Vector2 c, Corner corner) => corner switch
+    /// <summary>The red-ink box around a corner's six test spots (with room for their numerals).</summary>
+    private static Rect2 BracketRect(Rect2 area, Corner corner)
     {
-        Corner.LowerRight => new Rect2(c, area.End - c),
-        Corner.LowerLeft => new Rect2(new Vector2(area.Position.X, c.Y), new Vector2(c.X - area.Position.X, area.End.Y - c.Y)),
-        Corner.UpperLeft => new Rect2(area.Position, c - area.Position),
-        _ => new Rect2(new Vector2(c.X, area.Position.Y), new Vector2(area.End.X - c.X, c.Y - area.Position.Y)),
-    };
+        var k = area.Size.X / 1344f;
+        var pts = Geometry.CornerLocations(corner).Select(l => MapPoint(area, l)).ToArray();
+        var min = pts.Aggregate((a, b) => new Vector2(Mathf.Min(a.X, b.X), Mathf.Min(a.Y, b.Y))) - (new Vector2(34, 30) * k);
+        var max = pts.Aggregate((a, b) => new Vector2(Mathf.Max(a.X, b.X), Mathf.Max(a.Y, b.Y))) + (new Vector2(34, 46) * k);
+        return new Rect2(min, max - min);
+    }
 
     private static void DrawBracket(CanvasItem ci, Rect2 area, Corner corner, float k, float alpha, Rect2 minimap)
     {
-        var pts = Geometry.CornerLocations(corner).Select(l => MapPoint(area, l)).ToArray();
-        var min = pts.Aggregate((a, b) => new Vector2(Mathf.Min(a.X, b.X), Mathf.Min(a.Y, b.Y))) - new Vector2(34, 30);
-        var max = pts.Aggregate((a, b) => new Vector2(Mathf.Max(a.X, b.X), Mathf.Max(a.Y, b.Y))) + new Vector2(34, 46);
+        var box = BracketRect(area, corner);
+        var min = box.Position;
+        var max = box.End;
         var col = Tokens.Alert.WithAlpha(alpha);
         var arm = 46f * k;
         var w = 4f + (6f * (1f - k) * (1f - k)); // the stamp lands heavy and settles to a 4 px rule
-        // four corner brackets, like an annotation on a chart; a corner that would fall inside the minimap box is
-        // left out (the minimap belongs to no corner)
+        // four corner brackets, like an annotation on a chart (all four, even where one lands on the minimap box)
+        _ = minimap;
         void L(Vector2 at, Vector2 dx, Vector2 dy)
         {
-            if (minimap.Grow(4).HasPoint(at))
-            {
-                return;
-            }
             ci.DrawLine(at, at + (dx * arm), col, w);
             ci.DrawLine(at, at + (dy * arm), col, w);
         }

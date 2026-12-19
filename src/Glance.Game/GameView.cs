@@ -1207,14 +1207,14 @@ public partial class GameView : Node2D, IBoardFeed
         }
 
         var pulse = 0.8f + (0.2f * Mathf.Sin(t * 3.2f));
-        Text(_display, "CLICK TO START", new Vector2(0, 900), 56, Tokens.After.WithAlpha(pulse), 1920);
+        Text(_display, "CLICK TO START", new Vector2(0, 900), 56, Tokens.Ink.WithAlpha(pulse), 1920); // amber is reserved for flares
         var best = _store?.BestToday;
         var line = best is null
             ? "First run sets today's score to beat"
             : string.Create(Inv, $"Today's best  {best.Score}  ·  {best.Callsign}");
         Text(_data, line, new Vector2(0, 980), 26, Tokens.Muted, 1920);
-        Text(_body, "made for the Cloud9 x JetBrains hackathon", new Vector2(0, 1050), 18, Tokens.Muted.WithAlpha(0.7f), 1920);
-        Text(_body, _bestMap is null ? "BACKGROUND: EXAMPLE FIELD MAP · simulated player (seeded bot)" : "BACKGROUND: today's best Field Map", new Vector2(40, 1050), 22, Tokens.Ink.WithAlpha(0.85f), 760, HorizontalAlignment.Left);
+        Text(_body, "made for the Cloud9 x JetBrains hackathon", new Vector2(1040, 1050), 20, Tokens.Muted, 840, HorizontalAlignment.Right);
+        Text(_body, _bestMap is null ? "BACKGROUND: EXAMPLE FIELD MAP · simulated player (seeded bot)" : "BACKGROUND: today's best Field Map", new Vector2(40, 1050), 20, Tokens.Muted, 760, HorizontalAlignment.Left);
     }
 
     private void DrawCountdown()
@@ -1289,7 +1289,7 @@ public partial class GameView : Node2D, IBoardFeed
         var left = 1f - (playMs / (float)Constants.RunLengthMs);
         DrawRect(new Rect2(0, 0, 1920 * left, 4), Tokens.Muted.WithAlpha(0.7f));
         var secs = (int)Math.Ceiling((Constants.RunLengthMs - playMs) / 1000.0);
-        Text(_data, $"0:{secs:00}", new Vector2(1720, 46), 26, Tokens.Muted, 180, HorizontalAlignment.Right);
+        Text(_data, $"0:{secs:00}", new Vector2(1676, 46), 26, Tokens.Muted, 180, HorizontalAlignment.Right);
         var fix = run.RingTicks == 0 ? 1f : run.RingInTicks / (float)run.RingTicks;
         DrawRect(new Rect2(40, 26, 160, 8), Tokens.Rule);
         DrawRect(new Rect2(40, 26, 160 * fix, 8), Tokens.Ink.WithAlpha(0.6f));
@@ -1307,7 +1307,7 @@ public partial class GameView : Node2D, IBoardFeed
         Vector2 P(float x, float y) => a + new Vector2(x * s, y * s);
         DrawRect(r, new Color("#121513"));
         var lane = Tokens.Rule.Lightened(0.22f);
-        var river = new Color("#1B2A2A");
+        var river = new Color("#1E221F"); // on-palette: a shade between --bg and --rule
 
         // river: a soft S from the top-left corner to the bottom-right
         var rv = new Vector2[25];
