@@ -34,6 +34,7 @@ public partial class Main : Node2D
     private bool _windowed;
     private bool _single;
     private int _secondScreen = -2; // -2 = auto
+    private string? _keyTestDir;
 
     public override void _Ready()
     {
@@ -84,6 +85,9 @@ public partial class Main : Node2D
                 case "--second-screen" when i + 1 < args.Length:
                     _secondScreen = int.Parse(args[++i], CultureInfo.InvariantCulture);
                     break;
+                case "--selftest-keys" when i + 1 < args.Length:
+                    _keyTestDir = args[++i];
+                    break;
                 case "--frames" when i + 1 < args.Length:
                     _targetFrames = int.Parse(args[++i], CultureInfo.InvariantCulture);
                     break;
@@ -109,6 +113,11 @@ public partial class Main : Node2D
             if (_dataDir is not null)
             {
                 game.UseDataDir(_dataDir);
+            }
+            if (_keyTestDir is not null)
+            {
+                Directory.CreateDirectory(_keyTestDir);
+                game.SelfTestKeys(_keyTestDir);
             }
             AddChild(game);
             MountBoard(game);

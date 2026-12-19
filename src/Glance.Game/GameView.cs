@@ -88,6 +88,67 @@ public partial class GameView : Node2D, IBoardFeed
     /// <summary>Save PNG frames of each screen (attract, countdown, play, bloom, result) into a directory (windowed only).</summary>
     public void CaptureTo(string dir) => _captureDir = dir;
 
+    /// <summary>After the bot's sessions: press every operator key through Godot's input pipeline and check its effect.</summary>
+    public void SelfTestKeys(string exportDir) => _keyTest = exportDir;
+
+    private string? _keyTest;
+    private int _keyStep = -1;
+    private readonly List<string> _keyResults = [];
+    private int _keyFails;
+
+    private static void Press(Key key, bool chord = false) =>
+        Input.ParseInputEvent(new InputEventKey { Keycode = key, Pressed = true, CtrlPressed = chord, ShiftPressed = chord });
+
+    private void Check(string name, bool ok)
+    {
+        _keyResults.Add(name + (ok ? "=ok" : "=FAIL"));
+        _keyFails += ok ? 0 : 1;
+    }
+
+    /// <summary>One key per frame, each followed by a check of what it should have done.</summary>
+    private void StepKeyTest()
+    {
+        var csvBefore = Directory.Exists(_keyTest!) ? Directory.GetFiles(_keyTest!, "glance-*.csv").Length : 0;
+        switch (_keyStep++)
+        {
+            case 0: Press(Key.F1); break;
+            case 1: Check("F1_overlay", _overlay); Press(Key.Key1, chord: true); break;
+            case 2: Check("CtrlShift1_overlay_off", !_overlay); Press(Key.F6); break;
+            case 3: Check("F6_reduced_motion", _reducedMotion); Press(Key.F5); break;
+            case 4: Check("F5_mute", _muted && AudioServer.IsBusMute(0)); Press(Key.Key5, chord: true); break;
+            case 5: Check("CtrlShift5_unmute", !_muted && !AudioServer.IsBusMute(0)); _keyCount = _store!.TodayCount; Press(Key.F4); break;
+            case 6:
+                var csv = Directory.GetFiles(_keyTest!, "glance-*.csv").OrderBy(f => f, StringComparer.Ordinal).LastOrDefault();
+                var lines = csv is null ? [] : File.ReadAllLines(csv);
+                Check("F4_csv", lines.Length == _keyCount + 1 && lines[0] == Board.CsvHeader);
+                Press(Key.F3);
+                break;
+            case 7: Check("F3_once_keeps_day", _store!.TodayCount == _keyCount); Press(Key.Key3, chord: true); break;
+            case 8:
+                var archived = Directory.GetFiles(Path.Combine(_store!.DataDirectory, "archive"), "day-*.jsonl").Length;
+                Check("F3_twice_archives", _store.TodayCount == 0 && archived >= 1 && _store.TopToday().Count == 0);
+                Press(Key.F2);
+                break;
+            case 9:
+                GD.Print(string.Create(Inv, $"KEYS {(_keyFails == 0 ? "PASS" : "FAIL")} {string.Join(' ', _keyResults)} csv_before={csvBefore}"));
+                if (_keyFails > 0)
+                {
+                    GetTree().Quit(1);
+                    _keyStep = -1;
+                    break;
+                }
+                Press(Key.Q, chord: true); // the operator's quit: exit code 0, which the booth launcher treats as "stop"
+                break;
+            default:
+                GD.Print("KEYS FAIL Ctrl+Shift+Q did not quit");
+                GetTree().Quit(1);
+                _keyStep = -1;
+                break;
+        }
+    }
+
+    private int _keyCount;
+
     /// <summary>Where the leaderboard lives (default user://glance/; bots and checks pass their own).</summary>
     public void UseDataDir(string dir) => _dataDir = dir;
 
@@ -271,6 +332,10 @@ public partial class GameView : Node2D, IBoardFeed
             FeedRingTicks(now, InsideRing());
         }
         _session.Update(now);
+        if (_keyStep >= 0)
+        {
+            StepKeyTest();
+        }
         if (InlineBoard is not null)
         {
             // single-screen booths: the board only between runs, never during play (ui.md)
@@ -305,16 +370,17 @@ public partial class GameView : Node2D, IBoardFeed
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        if (_botProfile is not null)
-        {
-            return;
-        }
-        var now = NowMs();
+        // operator keys work in every mode (the key self-test drives them through this same path)
         if (@event is InputEventKey { Pressed: true, Echo: false } key && OperatorKey(key))
         {
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (_botProfile is not null)
+        {
+            return;
+        }
+        var now = NowMs();
         switch (@event)
         {
             case InputEventMouseMotion:
@@ -445,7 +511,7 @@ public partial class GameView : Node2D, IBoardFeed
         {
             return;
         }
-        var desktop = OS.GetSystemDir(OS.SystemDir.Desktop);
+        var desktop = _keyTest ?? OS.GetSystemDir(OS.SystemDir.Desktop);
         var dir = string.IsNullOrEmpty(desktop) || !Directory.Exists(desktop) ? ProjectSettings.GlobalizePath("user://glance") : desktop;
         var path = Path.Combine(dir, DateTime.Now.ToString("'glance-'yyyy-MM-dd'-'HHmm'.csv'", Inv));
         try
@@ -545,7 +611,14 @@ public partial class GameView : Node2D, IBoardFeed
                 if (_botProfile is not null && _sessionsDone >= _sessionsWanted)
                 {
                     GD.Print(string.Create(Inv, $"LOOP {(_mismatches == 0 ? "PASS" : "FAIL")} sessions={_sessionsDone} mismatches={_mismatches} back_in_attract=true live_run={_session.Run is not null}"));
-                    GetTree().Quit(_mismatches == 0 ? 0 : 1);
+                    if (_keyTest is not null && _mismatches == 0)
+                    {
+                        _keyStep = 0; // the operator-key self-test runs next, then quits
+                    }
+                    else
+                    {
+                        GetTree().Quit(_mismatches == 0 ? 0 : 1);
+                    }
                 }
                 break;
             default:

@@ -77,6 +77,9 @@ public sealed class LeaderboardStore : ILeaderboardStore
 
     public RecoveryReport Recovery { get; private set; }
 
+    /// <summary>The directory this store reads and writes.</summary>
+    public string DataDirectory => _directory;
+
     public int TodayCount
     {
         get { lock (_gate) { EnsureDay(); return _entries.Count; } }

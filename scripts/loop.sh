@@ -38,4 +38,12 @@ for key, want in [("seed", demo["seed"]), ("score", demo["score"]), ("fa", demo[
 assert got["finding"].strip('"') == demo["finding"], (got["finding"], demo["finding"])
 print(f"loop: session 1 == bench/demo-run.json (seed {demo['seed']}, score {demo['score']})")
 PY
+# operator keys through Godot's input pipeline: F1/Ctrl+Shift+1 overlay, F6 reduced motion, F5/Ctrl+Shift+5 mute,
+# F4 CSV (header + one row per run), F3 once (nothing happens) then Ctrl+Shift+3 (day archived, board empty), F2,
+# then Ctrl+Shift+Q must quit with exit code 0
+KLOG="$(mktemp)"; KDIR="$(mktemp -d)"
+"$GODOT_BIN" --headless --path src/Glance.Game --fixed-fps 60 -- --bot blind-lower-right --demo-seed 20261226 --sessions 2 --data-dir "$(mktemp -d)" --selftest-keys "$KDIR" >"$KLOG" 2>&1 || { tail -20 "$KLOG"; fail "key self-test exit"; }
+grep '^KEYS ' "$KLOG"
+grep -q '^KEYS PASS' "$KLOG" || fail "operator keys"
+grep -q '^QUIT operator' "$KLOG" || fail "Ctrl+Shift+Q did not quit with exit 0"
 echo "loop: OK ($SESSIONS sessions)"
