@@ -442,7 +442,7 @@ public partial class GameView : Node2D
             : $"Today's best  {best.Result.Score}  ·  {best.Callsign}";
         Text(_data, line, new Vector2(0, 980), 26, Tokens.Muted, 1920);
         Text(_body, "made for the Cloud9 x JetBrains hackathon", new Vector2(0, 1050), 18, Tokens.Muted.WithAlpha(0.7f), 1920);
-        Text(_body, _ghost is null ? "behind: an example Field Map from a seeded bot run" : "behind: today's best Field Map", new Vector2(40, 1050), 18, Tokens.Muted.WithAlpha(0.6f), 600, HorizontalAlignment.Left);
+        Text(_body, _ghost is null ? "BACKGROUND: EXAMPLE FIELD MAP · simulated player (seeded bot)" : "BACKGROUND: today's best Field Map", new Vector2(40, 1050), 22, Tokens.Ink.WithAlpha(0.85f), 760, HorizontalAlignment.Left);
     }
 
     private void DrawCountdown()

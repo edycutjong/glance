@@ -103,7 +103,7 @@ public class EvidenceTests
         var f = Find(2, 8, 8, 8);
         Assert.Equal(FindingKind.Named, f.Kind);
         Assert.Equal(Corner.LowerRight, f.Corner);
-        Assert.Equal("This run, lower right was your least-noticed corner: 2 of 8 there, 24 of 24 elsewhere", f.Sentence());
+        Assert.Equal("This run, lower right was your least-noticed corner: 2 of 8 flares there, 24 of 24 elsewhere", f.Sentence());
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class EvidenceTests
     {
         var f = Find(6, 5, 7, 6);
         Assert.Equal(FindingKind.EvenField, f.Kind);
-        Assert.Equal("Even field this run: no corner stood out (6 · 5 · 7 · 6 of 8)", f.Sentence());
+        Assert.Equal("Even field this run: no corner stood out (6 · 5 · 7 · 6 of 8 flares each)", f.Sentence());
     }
 
     [Fact]

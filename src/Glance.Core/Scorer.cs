@@ -34,14 +34,14 @@ public sealed record Finding(FindingKind Kind, Corner? Corner, IReadOnlyList<Cor
             case FindingKind.TooFew:
                 return "Too few flares noticed to compare corners";
             case FindingKind.EvenField:
-                return $"Even field this run: no corner stood out ({counts} of 8)";
+                return $"Even field this run: no corner stood out ({counts} of 8 flares each)";
             default:
                 var q = (int)Corner!.Value;
                 var here = Corners[q];
                 var restHits = PolarCaught - here.Hits;
                 var restShown = Corners.Sum(c => c.Shown) - here.Shown;
                 return $"This run, {Geometry.CornerName(Corner.Value)} was your least-noticed corner: "
-                    + $"{here.Hits} of {here.Shown} there, {restHits} of {restShown} elsewhere";
+                    + $"{here.Hits} of {here.Shown} flares there, {restHits} of {restShown} elsewhere";
         }
     }
 }

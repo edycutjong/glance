@@ -109,7 +109,8 @@ public sealed class FieldMapPainter
             new Vector2((float)Constants.MinimapSize * sx, (float)Constants.MinimapSize * sy));
 
         // the named corner: a faint red-ink wash over its quadrant once the bloom has landed
-        if (named is { } wash && settle > 0)
+        // (the attract-screen ghost draws without numerals and without red: there is no headline there to explain it)
+        if (named is { } wash && settle > 0 && showNumerals)
         {
             var q = QuadrantRect(area, c, wash);
             ci.DrawRect(q, Tokens.Alert.WithAlpha(0.07f * settle * alpha));
@@ -145,7 +146,7 @@ public sealed class FieldMapPainter
         ci.DrawRect(mm, Tokens.Muted.WithAlpha(0.55f * alpha), false, 1.5f);
 
         // the named corner's red-ink bracket draws in after the bloom
-        if (named is { } bracket && settle > 0)
+        if (named is { } bracket && settle > 0 && showNumerals)
         {
             DrawBracket(ci, area, bracket, settle, alpha, mm);
         }
@@ -213,13 +214,17 @@ public sealed class FieldMapPainter
         {
             // the legend: what a spot and its number mean, so nobody reads "83" as a reaction time
             var la = alpha * Mathf.Clamp((tMs - BloomEndMs + 150) / 350f, 0f, 1f);
-            var x0 = area.End.X - 24 - 540;
+            const int ls = 20;
+            const string l1 = "caught  ·  number = briefest flare caught (ms)";
+            const string l2 = "missed  ·  ring label = flares caught/shown";
+            var lw = Mathf.Max(font.GetStringSize(l1, HorizontalAlignment.Left, -1, ls).X, font.GetStringSize(l2, HorizontalAlignment.Left, -1, ls).X);
+            var x0 = area.End.X - 16 - 26 - lw;
             var y0 = area.Position.Y + 40;
-            ci.DrawCircle(new Vector2(x0 + 8, y0 - 6), 8, Tokens.After.WithAlpha(la), true, -1, true);
-            ci.DrawString(font, new Vector2(x0 + 26, y0), "caught  ·  number = briefest flare caught (ms)", HorizontalAlignment.Left, 520, 18, Tokens.Muted.WithAlpha(la));
-            ci.DrawCircle(new Vector2(x0 + 8, y0 + 22), 8, Tokens.Before.WithAlpha(la), false, 2f, true);
-            ci.DrawCircle(new Vector2(x0 + 8, y0 + 22), 2.8f, Tokens.Before.WithAlpha(la), true, -1, true);
-            ci.DrawString(font, new Vector2(x0 + 26, y0 + 28), "missed  ·  ring label = caught/shown on that ring", HorizontalAlignment.Left, 540, 18, Tokens.Muted.WithAlpha(la));
+            ci.DrawCircle(new Vector2(x0 + 8, y0 - 7), 8, Tokens.After.WithAlpha(la), true, -1, true);
+            ci.DrawString(font, new Vector2(x0 + 26, y0), l1, HorizontalAlignment.Left, -1, ls, Tokens.Muted.WithAlpha(la));
+            ci.DrawCircle(new Vector2(x0 + 8, y0 + 23), 8, Tokens.Before.WithAlpha(la), false, 2f, true);
+            ci.DrawCircle(new Vector2(x0 + 8, y0 + 23), 2.8f, Tokens.Before.WithAlpha(la), true, -1, true);
+            ci.DrawString(font, new Vector2(x0 + 26, y0 + 30), l2, HorizontalAlignment.Left, -1, ls, Tokens.Muted.WithAlpha(la));
         }
         if (stamp is not null)
         {
