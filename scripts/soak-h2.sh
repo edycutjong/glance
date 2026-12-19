@@ -17,7 +17,7 @@ WALL=$(( $(date +%s) - START ))
 mkdir -p "$OUT"
 {
   echo "# GLANCE H2 scene soak — $(date -u +%Y-%m-%dT%H:%MZ), commit $(git rev-parse --short HEAD)$(git diff --quiet HEAD 2>/dev/null || echo -dirty), $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion), $("$GODOT_BIN" --version), dotnet $(dotnet --version)"
-  echo "# headless (dummy renderer: nothing is drawn), fixed 1/60 s steps, $N sessions (the seeded H1 mix: median/novice/strong/blind/clicker/rhythm/walk-away/hesitant/noisy; Again and idle-timeout resets alternate), exit code $CODE, wall $WALL s"
+  echo "# headless (dummy renderer: nothing is drawn), fixed 1/60 s steps, $N sessions (the H1 profile proportions, own seeded draw: median/novice/strong/blind/clicker/rhythm/walk-away/hesitant/noisy; Again and idle-timeout resets alternate), exit code $CODE, wall $WALL s"
   python3 scripts/soak_eval.py "$LOG" "$DATA" "$OUT/soak-h2.csv" H2
 } | tee "$OUT/soak-h2-summary.txt"
 rm -rf "$DATA" "$LOG"

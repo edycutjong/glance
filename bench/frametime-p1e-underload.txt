@@ -1,0 +1,10 @@
+# Reference frame-time run at the END of H3 run 2 (not part of H3): scripts/frametime.sh 2 with GODOT_ARGS='--disable-vsync --max-fps 120', commit ba13e0f, load averages 10.80 9.57 8.52 before and 11.93 10.52 9.09 after (other jobs running)
+# GLANCE frame-time probe — 2026-12-19T22:07Z, commit ba13e0f, Apple M1 Max, macOS 27.2.1, 4.8.stable.mono.official.6b1d9928d
+# real time, windowed play 1920x1080 + leaderboard window, bot 'median' x 2 sessions; work = process + render-setup CPU + viewport CPU render (ms); gpu = measured viewport GPU time
+BOARD mode=second-window screen=1 of 2 native_id=1 embedded=False unfocusable=True
+LOOP PASS sessions=2 mismatches=0 back_in_attract=true live_run=False
+FRAMES n=17935 refresh_hz=60 work_p50=7.53 work_p95=13.69 work_p99=15.30 work_max=108.11 over_100ms=1 missed_vsync=12
+state=Attract n=264 work_p50=7.93 work_p95=13.26 work_p99=15.49 work_max=16.18
+state=Countdown n=709 work_p50=6.77 work_p95=12.79 work_p99=14.00 work_max=34.40
+state=Playing n=14064 work_p50=7.18 work_p95=12.92 work_p99=14.61 work_max=85.63
+state=Result n=2898 work_p50=11.63 work_p95=15.07 work_p99=17.32 work_max=108.11
