@@ -14,7 +14,7 @@ with a local live leaderboard on a second screen that needs no network. Original
 | `src/Glance.Core` | pure game logic (no engine, no clock, no files, no network): seeded RNG, the 40-slot schedule, the staircase, the run, scoring, the finding, the session state machine, callsigns, the bot model |
 | `src/Glance.Game` | the Godot .NET project: input, timing, drawing (play screen and the Field Map) |
 | `src/Glance.Soak` | headless console: `--calibrate N` (bot acceptance bars), `--demo` (the fixed demo bot run) |
-| `tests/Glance.Core.Tests` | xUnit tests for the core (119 on main; 12 of them written by JetBrains Junie, see the commit trailers) |
+| `tests/Glance.Core.Tests` | xUnit tests for the core (128 on main; 12 of them written by JetBrains Junie, see the commit trailers) |
 | `bench/` | measured outputs: `finding-calibration.md` (bot calibration of the corner rule), `demo-run.json` |
 | `scripts/smoke.sh` | headless boot harness: build, import, run fixed-step frames, assert `SMOKE PASS` |
 | `scripts/loop.sh` | headless loop proof: a seeded bot plays full sessions through the real scene and every result must equal the core's |
