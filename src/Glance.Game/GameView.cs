@@ -405,7 +405,7 @@ public partial class GameView : Node2D
 
         // a live demonstration of the task: the ring drifts and one amber flare blinks at the edge
         var demo = Geometry.RingCenter(t, [0.3, 1.9, 4.1, 2.2]);
-        var rc = new Vector2((float)demo.X, (float)demo.Y + 170);
+        var rc = new Vector2(960 + (0.5f * ((float)demo.X - 960)), 712 + (0.5f * ((float)demo.Y - 540)));
         DrawArc(rc, (float)Constants.RingRadius, 0, Mathf.Tau, 64, Tokens.Ink.WithAlpha(0.85f), 3f, true);
         var cycle = t % 2.4f;
         if (cycle < 0.18f)
@@ -415,7 +415,7 @@ public partial class GameView : Node2D
             DrawFlare(new Vector2((float)p.X, (float)p.Y), (float)Constants.FlareRadiusPolar, (float)Run.FlareAlpha(cycle * 1000, 120));
         }
 
-        var pulse = 0.55f + (0.45f * Mathf.Sin(t * 3.2f));
+        var pulse = 0.8f + (0.2f * Mathf.Sin(t * 3.2f));
         Text(_display, "CLICK TO START", new Vector2(0, 900), 56, Tokens.After.WithAlpha(pulse), 1920);
         var best = _today.Where(x => x.Result.Ranked).OrderByDescending(x => x.Result.Score).FirstOrDefault();
         var line = best.Result is null
@@ -432,7 +432,7 @@ public partial class GameView : Node2D
         var frac = (ms % 1000) / 1000f;
         var scale = 1.25f - (0.25f * FieldMapPainter.Ease(Mathf.Min(1f, frac * 2.5f)));
         var alpha = frac > 0.8f ? (1f - frac) / 0.2f : 1f;
-        Text(_display, digit.ToString(Inv), new Vector2(0, 540 + (90 * scale)), (int)(260 * scale), Tokens.Ink.WithAlpha(alpha), 1920);
+        Text(_display, digit.ToString(Inv), new Vector2(0, 330 + (70 * scale)), (int)(220 * scale), Tokens.Ink.WithAlpha(alpha), 1920);
         Text(_body, "Keep your cursor in the ring. Click when amber flashes.", new Vector2(0, 860), 30, Tokens.Muted, 1920);
         if (digit == 1)
         {
@@ -508,20 +508,40 @@ public partial class GameView : Node2D
 
     private void DrawMinimap()
     {
+        // an abstract, original top-down arena: two bases, three lanes, a river and jungle blocks, in rule lines
         var r = new Rect2((float)Constants.MinimapLeft, (float)Constants.MinimapTop, (float)Constants.MinimapSize, (float)Constants.MinimapSize);
-        DrawRect(r, new Color("#121513"));
-        DrawRect(r, Tokens.Rule, false, 2f);
-        // an abstract top-down arena: three lanes and a river, drawn in rule lines
         var a = r.Position;
         var s = r.Size.X;
-        DrawLine(a + new Vector2(s * 0.1f, s * 0.9f), a + new Vector2(s * 0.9f, s * 0.1f), Tokens.Rule.Lightened(0.15f), 2f, true);
-        DrawLine(a + new Vector2(s * 0.1f, s * 0.12f), a + new Vector2(s * 0.1f, s * 0.9f), Tokens.Rule.Lightened(0.15f), 2f, true);
-        DrawLine(a + new Vector2(s * 0.1f, s * 0.9f), a + new Vector2(s * 0.88f, s * 0.9f), Tokens.Rule.Lightened(0.15f), 2f, true);
-        DrawLine(a + new Vector2(s * 0.12f, s * 0.1f), a + new Vector2(s * 0.9f, s * 0.1f), Tokens.Rule.Lightened(0.15f), 2f, true);
-        DrawLine(a + new Vector2(s * 0.9f, s * 0.1f), a + new Vector2(s * 0.9f, s * 0.88f), Tokens.Rule.Lightened(0.15f), 2f, true);
-        DrawLine(a + new Vector2(s * 0.05f, s * 0.05f), a + new Vector2(s * 0.95f, s * 0.95f), Tokens.Rule, 6f, true);
-        DrawCircle(a + new Vector2(s * 0.1f, s * 0.9f), 9, Tokens.Rule.Lightened(0.2f), true, -1, true);
-        DrawCircle(a + new Vector2(s * 0.9f, s * 0.1f), 9, Tokens.Rule.Lightened(0.2f), true, -1, true);
+        Vector2 P(float x, float y) => a + new Vector2(x * s, y * s);
+        DrawRect(r, new Color("#121513"));
+        var lane = Tokens.Rule.Lightened(0.22f);
+        var river = new Color("#1B2A2A");
+
+        // river: a soft S from the top-left corner to the bottom-right
+        var rv = new Vector2[25];
+        for (var i = 0; i < rv.Length; i++)
+        {
+            var u = i / 24f;
+            rv[i] = P(0.04f + (0.92f * u), 0.04f + (0.92f * u) + (0.05f * Mathf.Sin(u * Mathf.Tau)));
+        }
+        DrawPolyline(rv, river, 14f, true);
+
+        // jungle blocks in the four triangles between lanes and river
+        foreach (var (x, y, w, h) in new[] { (0.24f, 0.30f, 0.12f, 0.08f), (0.36f, 0.16f, 0.08f, 0.10f), (0.62f, 0.56f, 0.12f, 0.08f), (0.56f, 0.74f, 0.08f, 0.10f),
+                                              (0.22f, 0.58f, 0.10f, 0.08f), (0.30f, 0.72f, 0.08f, 0.06f), (0.66f, 0.30f, 0.10f, 0.08f), (0.70f, 0.20f, 0.06f, 0.06f) })
+        {
+            DrawRect(new Rect2(P(x, y), new Vector2(w * s, h * s)), Tokens.Rule.Lightened(0.06f));
+        }
+
+        // lanes: top (up the left edge, along the top), bottom (along the bottom, up the right edge), middle (diagonal)
+        DrawPolyline([P(0.12f, 0.86f), P(0.12f, 0.20f), P(0.20f, 0.12f), P(0.86f, 0.12f)], lane, 5f, true);
+        DrawPolyline([P(0.14f, 0.88f), P(0.80f, 0.88f), P(0.88f, 0.80f), P(0.88f, 0.14f)], lane, 5f, true);
+        DrawLine(P(0.16f, 0.84f), P(0.84f, 0.16f), lane, 5f, true);
+
+        // bases
+        DrawRect(new Rect2(P(0.03f, 0.79f), new Vector2(0.18f * s, 0.18f * s)), Tokens.Rule.Lightened(0.12f));
+        DrawRect(new Rect2(P(0.79f, 0.03f), new Vector2(0.18f * s, 0.18f * s)), Tokens.Rule.Lightened(0.12f));
+        DrawRect(r, Tokens.Muted.WithAlpha(0.5f), false, 2f);
     }
 
     private void DrawResult(long now)
@@ -537,15 +557,15 @@ public partial class GameView : Node2D
         Text(_data, string.Create(Inv, $"{r.RefreshHz:0.##} Hz rig  ·  seed {r.Seed}"), new Vector2(mapRight - 640, 108), 20, Tokens.Muted, 640, HorizontalAlignment.Right);
         DrawLine(new Vector2(MapArea.Position.X, 132), new Vector2(mapRight, 132), Tokens.Rule, 2f);
 
-        p.Draw(this, MapArea, t, _data);
+        p.Draw(this, MapArea, t, _data, 1f, true, _display, string.Create(Inv, $"GLANCE  ·  {_callsign}  ·  seed {r.Seed}"));
 
         // the counted sentence under the map (red ink only for a named corner)
         var sentenceAlpha = Mathf.Clamp((t - p.BloomEndMs) / 400f, 0f, 1f);
         var f = r.Finding;
-        var sentence = f.Kind == FindingKind.Named ? f.Sentence() + "." : "This run: " + f.Sentence() + ".";
+        var sentence = f.Sentence() + ".";
         var col = f.Kind == FindingKind.Named ? Tokens.Alert : Tokens.Ink;
         DrawMultilineString(_body, new Vector2(MapArea.Position.X, 962), sentence, HorizontalAlignment.Left, MapArea.Size.X, 32, 2, col.WithAlpha(sentenceAlpha));
-        Text(_data, $"Caught by distance from centre: {r.EccentricityLine()}   ·   minimap {r.Minimap.Hits} of {r.Minimap.Shown}   ·   {r.FlaresCaught} of 36", new Vector2(MapArea.Position.X, 1012), 22, Tokens.Muted.WithAlpha(sentenceAlpha), MapArea.Size.X, HorizontalAlignment.Left);
+        Text(_data, $"{BriefestCatch(r)}   ·   minimap {r.Minimap.Hits} of {r.Minimap.Shown}", new Vector2(MapArea.Position.X, 1012), 22, Tokens.Muted.WithAlpha(sentenceAlpha), MapArea.Size.X, HorizontalAlignment.Left);
         Text(_body, "A game, not a medical test.", new Vector2(MapArea.Position.X, 1056), 18, Tokens.Muted, 600, HorizontalAlignment.Left);
 
         // right column: callsign, score (or stamp), edge speed, reliability box
@@ -578,17 +598,18 @@ public partial class GameView : Node2D
             Text(_data, "Edge speed —", new Vector2(x, 420), 34, Tokens.Muted, w, HorizontalAlignment.Left);
         }
 
-        var box = new Rect2(x, 494, w, 236);
+        var box = new Rect2(x, 494, w, 276);
         DrawRect(box, Tokens.Rule, false, 2f);
         Text(_display, "RELIABILITY", new Vector2(x + 22, 534), 26, Tokens.Muted, w, HorizontalAlignment.Left);
-        Row(x, w, 578, "False alarms", r.FalseAlarms.ToString(Inv), r.FalseAlarms > 0 ? Tokens.Alert : Tokens.Ink);
-        Row(x, w, 618, "Ring losses", r.RingLosses.ToString(Inv), r.RingLosses > 0 ? Tokens.Alert : Tokens.Ink);
-        Row(x, w, 658, "Ring time", string.Create(Inv, $"{r.Fix * 100:0}%"), Tokens.Ink);
-        Row(x, w, 698, "Median reaction", r.MedianReactionMs > 0 ? $"{r.MedianReactionMs} ms" : "—", Tokens.Ink);
+        Row(x, w, 578, "Flares caught", string.Create(Inv, $"{r.FlaresCaught} of 36"), Tokens.Ink);
+        Row(x, w, 618, "False alarms", r.FalseAlarms.ToString(Inv), r.FalseAlarms > 0 ? Tokens.Alert : Tokens.Ink);
+        Row(x, w, 658, "Ring losses", r.RingLosses.ToString(Inv), Tokens.Ink);
+        Row(x, w, 698, "Ring time", string.Create(Inv, $"{r.Fix * 100:0}%"), Tokens.Ink);
+        Row(x, w, 738, "Median reaction", r.Ranked && r.MedianReactionMs > 0 ? $"{r.MedianReactionMs} ms" : "—", Tokens.Ink);
 
         if (_deltaLine is not null)
         {
-            DrawMultilineString(_body, new Vector2(x, 784), _deltaLine, HorizontalAlignment.Left, w, 22, 4, Tokens.Ink.WithAlpha(sentenceAlpha));
+            DrawMultilineString(_body, new Vector2(x, 818), _deltaLine, HorizontalAlignment.Left, w, 22, 4, Tokens.Ink.WithAlpha(sentenceAlpha));
         }
 
         // Again + the auto-reset ring
@@ -614,6 +635,20 @@ public partial class GameView : Node2D
             Text(_body, "next", new Vector2(rc.X + 36, rc.Y - 2), 20, Tokens.Muted, 100, HorizontalAlignment.Left);
             Text(_body, "player", new Vector2(rc.X + 36, rc.Y + 20), 20, Tokens.Muted, 100, HorizontalAlignment.Left);
         }
+    }
+
+    /// <summary>A positive line every run earns: the briefest flare caught, and where (a single sample, said as one).</summary>
+    private static string BriefestCatch(RunResult r)
+    {
+        var best = Enumerable.Range(0, Constants.Locations).Where(i => r.BestMs[i] is not null).OrderBy(i => r.BestMs[i]).FirstOrDefault(-1);
+        if (best < 0)
+        {
+            return "No flare caught this run";
+        }
+        var where = Geometry.IsMinimap(best)
+            ? "in the minimap"
+            : $"{Geometry.CornerName(Geometry.CornerOf(best)!.Value)}, {(Geometry.EccentricityRing(best) switch { 0 => "inner", 1 => "middle", _ => "outer" })} ring";
+        return string.Create(Inv, $"Briefest flare caught: {Math.Round(r.BestMs[best]!.Value)} ms, {where}");
     }
 
     private void Row(float x, float w, float y, string label, string value, Color valueColor)

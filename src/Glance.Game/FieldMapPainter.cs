@@ -65,11 +65,31 @@ public sealed class FieldMapPainter
         return area.Position + new Vector2((float)p.X * sx, (float)p.Y * sy);
     }
 
-    /// <summary>Draw the map. <paramref name="tMs"/> is time since the bloom began (use a large value for a settled map).</summary>
-    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true)
+    /// <summary>The headline of the printout: what this run found, in a few display-caps words.</summary>
+    public string Headline()
+    {
+        var f = _result.Finding;
+        return f.Kind switch
+        {
+            FindingKind.Named => string.Create(Inv, $"{Geometry.CornerName(f.Corner!.Value).ToUpperInvariant()}  ·  {f.Corners[(int)f.Corner.Value].Hits} OF 8"),
+            FindingKind.EvenField => "EVEN FIELD",
+            _ => "TOO FEW TO COMPARE",
+        };
+    }
+
+    /// <summary>
+    /// Draw the map. <paramref name="tMs"/> is time since the bloom began (use a large value for a settled map).
+    /// <paramref name="display"/> and <paramref name="stamp"/> add the in-panel headline and the attribution line,
+    /// so a cropped screenshot still says what it is and whose run it was.
+    /// </summary>
+    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true, Font? display = null, string? stamp = null)
     {
         var sx = area.Size.X / (float)Constants.CanvasWidth;
         var sy = area.Size.Y / (float)Constants.CanvasHeight;
+        var c = area.Position + new Vector2((float)Constants.CenterX * sx, (float)Constants.CenterY * sy);
+        var after = Mathf.Clamp((tMs - BloomEndMs) / 450f, 0f, 1f);
+        var settle = Ease(after);
+        var named = _result.Finding.Kind == FindingKind.Named ? _result.Finding.Corner : null;
 
         // the printout: ruled grid and the frame of the screen
         var rule = Tokens.Rule.WithAlpha(alpha);
@@ -83,50 +103,76 @@ public sealed class FieldMapPainter
             var y = area.Position.Y + (area.Size.Y * gy / 9f);
             ci.DrawLine(new Vector2(area.Position.X, y), new Vector2(area.End.X, y), rule, 1f);
         }
-        ci.DrawRect(area, Tokens.Muted.WithAlpha(0.55f * alpha), false, 2f);
 
-        // the fixation mark at the centre and the minimap box
-        var c = area.Position + new Vector2((float)Constants.CenterX * sx, (float)Constants.CenterY * sy);
-        ci.DrawArc(c, (float)Constants.RingRadius * sx, 0, Mathf.Tau, 48, Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f, true);
-        ci.DrawLine(c - new Vector2(6, 0), c + new Vector2(6, 0), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
-        ci.DrawLine(c - new Vector2(0, 6), c + new Vector2(0, 6), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
         var mm = new Rect2(
             area.Position + new Vector2((float)Constants.MinimapLeft * sx, (float)Constants.MinimapTop * sy),
             new Vector2((float)Constants.MinimapSize * sx, (float)Constants.MinimapSize * sy));
+
+        // the named corner: a faint red-ink wash over its quadrant once the bloom has landed
+        if (named is { } wash && settle > 0)
+        {
+            var q = QuadrantRect(area, c, wash);
+            ci.DrawRect(q, Tokens.Alert.WithAlpha(0.07f * settle * alpha));
+        }
+        ci.DrawRect(area, Tokens.Muted.WithAlpha(0.55f * alpha), false, 2f);
+
+        // isopters: the three eccentricity rings drawn like a visual-field chart, each with its own count
+        for (var ring = 0; ring < 3; ring++)
+        {
+            var k = (float)Constants.RingScales[ring];
+            var ax = (float)(Constants.EllipseA * k) * sx;
+            var by = (float)(Constants.EllipseB * k) * sy;
+            var pts = new Vector2[97];
+            for (var i = 0; i < pts.Length; i++)
+            {
+                var th = Mathf.Tau * i / 96f;
+                pts[i] = c + new Vector2(ax * Mathf.Cos(th), by * Mathf.Sin(th));
+            }
+            ci.DrawPolyline(pts, Tokens.Before.WithAlpha(0.42f * alpha), 1.5f, true);
+            if (showNumerals && _result.Eccentricity.Count == 3)
+            {
+                var e = _result.Eccentricity[ring];
+                var name = ring switch { 0 => "INNER", 1 => "MIDDLE", _ => "OUTER" };
+                var label = string.Create(Inv, $"{name} {e.Hits}/{e.Shown}");
+                ci.DrawString(font, c + new Vector2(-120, -by + 26), label, HorizontalAlignment.Center, 240, 20, Tokens.Muted.WithAlpha(alpha * (0.35f + (0.65f * settle))));
+            }
+        }
+
+        // the fixation mark at the centre and the minimap box
+        ci.DrawArc(c, (float)Constants.RingRadius * sx, 0, Mathf.Tau, 48, Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f, true);
+        ci.DrawLine(c - new Vector2(6, 0), c + new Vector2(6, 0), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
+        ci.DrawLine(c - new Vector2(0, 6), c + new Vector2(0, 6), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
         ci.DrawRect(mm, Tokens.Muted.WithAlpha(0.55f * alpha), false, 1.5f);
 
         // the named corner's red-ink bracket draws in after the bloom
-        if (_result.Finding.Kind == FindingKind.Named && _result.Finding.Corner is { } corner)
+        if (named is { } bracket && settle > 0)
         {
-            var k = Mathf.Clamp((tMs - BloomEndMs) / 450f, 0f, 1f);
-            if (k > 0)
-            {
-                DrawBracket(ci, area, corner, Ease(k), alpha);
-            }
+            DrawBracket(ci, area, bracket, settle, alpha, mm);
         }
 
         for (var loc = 0; loc < Constants.Locations; loc++)
         {
             var p = MapPoint(area, loc);
-            var r = Geometry.IsMinimap(loc) ? SpotRadius * 0.6f : SpotRadius;
-            var reveal = _revealAtMs[loc];
-            var caught = _result.BestMs[loc] is not null;
-            var since = tMs - reveal;
-            var lit = caught && since >= 0;
+            var mini = Geometry.IsMinimap(loc);
+            var r = mini ? SpotRadius * 0.6f : SpotRadius;
+            var since = tMs - _revealAtMs[loc];
+            var lit = _result.BestMs[loc] is not null && since >= 0;
+            // once a corner is named, everything outside it steps back
+            var dim = named is { } nq && Geometry.CornerOf(loc) != nq ? Mathf.Lerp(1f, 0.4f, settle) : 1f;
+            var a = alpha * dim;
             if (lit)
             {
-                // the moment a spot lights: a single expanding amber ring
                 var pulse = Mathf.Clamp(since / 380f, 0f, 1f);
                 if (pulse < 1f)
                 {
-                    ci.DrawArc(p, r + (pulse * 26f), 0, Mathf.Tau, 40, Tokens.After.WithAlpha((1f - pulse) * 0.8f * alpha), 2.5f, true);
+                    ci.DrawArc(p, r + (pulse * 26f), 0, Mathf.Tau, 40, Tokens.After.WithAlpha((1f - pulse) * 0.8f * a), 2.5f, true);
                 }
-                ci.DrawCircle(p, r, Tokens.After.WithAlpha(alpha), true, -1, true);
+                ci.DrawCircle(p, r, Tokens.After.WithAlpha(a), true, -1, true);
             }
             else
             {
-                ci.DrawCircle(p, r, Tokens.Before.WithAlpha(alpha), false, 2f, true);
-                ci.DrawCircle(p, r * 0.35f, Tokens.Before.WithAlpha(alpha), true, -1, true);
+                ci.DrawCircle(p, r, Tokens.Before.WithAlpha(a), false, 2f, true);
+                ci.DrawCircle(p, r * 0.35f, Tokens.Before.WithAlpha(a), true, -1, true);
             }
 
             if (!showNumerals)
@@ -139,8 +185,7 @@ public sealed class FieldMapPainter
             {
                 var best = (float)_result.BestMs[loc]!.Value;
                 var u = Mathf.Clamp(since / CountDownMs, 0f, 1f);
-                var shown = Mathf.Lerp(450f, best, Ease(u));
-                label = Mathf.RoundToInt(shown).ToString(Inv);
+                label = Mathf.RoundToInt(Mathf.Lerp(450f, best, Ease(u))).ToString(Inv);
                 col = u < 1f ? Tokens.After : Tokens.Ink;
             }
             else
@@ -148,12 +193,36 @@ public sealed class FieldMapPainter
                 label = "—";
                 col = Tokens.Before;
             }
-            var size = Geometry.IsMinimap(loc) ? 18 : 24;
-            ci.DrawString(font, p + new Vector2(-40, r + size + 2), label, HorizontalAlignment.Center, 80, size, col.WithAlpha(alpha));
+            const int size = 24;
+            var below = new Rect2(p.X - 30, p.Y + r + 2, 60, size + 2);
+            // a numeral that would land on the minimap box (from outside it) goes above its spot instead
+            var flip = !mini && below.Intersects(mm);
+            var baseline = flip ? p.Y - r - 6 : p.Y + r + size;
+            ci.DrawString(font, new Vector2(p.X - 40, baseline), label, HorizontalAlignment.Center, 80, size, col.WithAlpha(a));
+        }
+
+        if (display is not null)
+        {
+            var head = Headline();
+            var hc = named is not null ? Tokens.Alert : _result.Finding.Kind == FindingKind.EvenField ? Tokens.Ink : Tokens.Muted;
+            var ha = alpha * Mathf.Clamp((tMs - BloomEndMs + 150) / 350f, 0f, 1f);
+            ci.DrawString(display, area.Position + new Vector2(24, 68), head, HorizontalAlignment.Left, area.Size.X * 0.6f, 56, hc.WithAlpha(ha));
+        }
+        if (stamp is not null)
+        {
+            ci.DrawString(font, area.Position + new Vector2(18, area.Size.Y - 16), stamp, HorizontalAlignment.Left, area.Size.X * 0.6f, 18, Tokens.Muted.WithAlpha(0.8f * alpha));
         }
     }
 
-    private static void DrawBracket(CanvasItem ci, Rect2 area, Corner corner, float k, float alpha)
+    private static Rect2 QuadrantRect(Rect2 area, Vector2 c, Corner corner) => corner switch
+    {
+        Corner.LowerRight => new Rect2(c, area.End - c),
+        Corner.LowerLeft => new Rect2(new Vector2(area.Position.X, c.Y), new Vector2(c.X - area.Position.X, area.End.Y - c.Y)),
+        Corner.UpperLeft => new Rect2(area.Position, c - area.Position),
+        _ => new Rect2(new Vector2(c.X, area.Position.Y), new Vector2(area.End.X - c.X, c.Y - area.Position.Y)),
+    };
+
+    private static void DrawBracket(CanvasItem ci, Rect2 area, Corner corner, float k, float alpha, Rect2 minimap)
     {
         var pts = Geometry.CornerLocations(corner).Select(l => MapPoint(area, l)).ToArray();
         var min = pts.Aggregate((a, b) => new Vector2(Mathf.Min(a.X, b.X), Mathf.Min(a.Y, b.Y))) - new Vector2(34, 30);
@@ -161,15 +230,21 @@ public sealed class FieldMapPainter
         var col = Tokens.Alert.WithAlpha(alpha);
         var arm = 46f * k;
         const float w = 4f;
-        // four corner brackets, like an annotation on a chart
-        ci.DrawLine(min, min + new Vector2(arm, 0), col, w);
-        ci.DrawLine(min, min + new Vector2(0, arm), col, w);
-        ci.DrawLine(new Vector2(max.X, min.Y), new Vector2(max.X - arm, min.Y), col, w);
-        ci.DrawLine(new Vector2(max.X, min.Y), new Vector2(max.X, min.Y + arm), col, w);
-        ci.DrawLine(new Vector2(min.X, max.Y), new Vector2(min.X + arm, max.Y), col, w);
-        ci.DrawLine(new Vector2(min.X, max.Y), new Vector2(min.X, max.Y - arm), col, w);
-        ci.DrawLine(max, max - new Vector2(arm, 0), col, w);
-        ci.DrawLine(max, max - new Vector2(0, arm), col, w);
+        // four corner brackets, like an annotation on a chart; a corner that would fall inside the minimap box is
+        // left out (the minimap belongs to no corner)
+        void L(Vector2 at, Vector2 dx, Vector2 dy)
+        {
+            if (minimap.Grow(4).HasPoint(at))
+            {
+                return;
+            }
+            ci.DrawLine(at, at + (dx * arm), col, w);
+            ci.DrawLine(at, at + (dy * arm), col, w);
+        }
+        L(min, Vector2.Right, Vector2.Down);
+        L(new Vector2(max.X, min.Y), Vector2.Left, Vector2.Down);
+        L(new Vector2(min.X, max.Y), Vector2.Right, Vector2.Up);
+        L(max, Vector2.Left, Vector2.Up);
     }
 
     public static float Ease(float u) => 1f - Mathf.Pow(1f - u, 3f);
