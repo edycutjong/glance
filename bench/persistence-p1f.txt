@@ -1,5 +1,5 @@
-persistence proof 2026-12-19T22:48:05Z commit=1456247 (scripts/verify_persistence.sh 12; headless engine, kill -9 at random moments, one leaderboard directory; process-crash safety only, not a power-cut test)
-persistence: 397 runs reported SAVED across 12 killed processes; 404 complete lines in the day file, 0 unparseable complete lines, torn tail 0 bytes; SAVED but missing: 0; lines without a trace: 0
+persistence proof 2026-12-19T23:15:09Z commit=573de8e (scripts/verify_persistence.sh 12; headless engine, kill -9 at random moments, one leaderboard directory; process-crash safety only, not a power-cut test; includes the one-process-per-folder lock: relaunch after kill -9 is not blocked)
+persistence: 259 runs reported SAVED across 12 killed processes; 264 complete lines in the day file, 0 unparseable complete lines, torn tail 0 bytes; SAVED but missing: 0; lines without a trace: 0
 persistence: fresh open -> store recovery on open: RecoveryReport { TruncatedLines = 0, GarbageLines = 0, WrongVersionLines = 0, DuplicateIds = 0, OrphanTraces = 0, MissingTraces = 0 }
-watchdog: 2 x kill -9 -> 3 launches, 145 runs saved across them, exits logged: 2
+watchdog: 2 x kill -9 -> 3 launches, 94 runs saved across them, exits logged: 2
 PERSISTENCE PASS

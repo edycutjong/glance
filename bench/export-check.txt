@@ -1,5 +1,5 @@
-export check 2026-12-19T22:32:33Z commit=36b4bcf godot=4.8.stable.mono.official.6b1d9928d
-macOS: zip 128M, runtime+assembly entries (coreclr/hostfxr/CoreLib/Glance.*): 10
+export check 2026-12-19T23:10:59Z commit=573de8e godot=4.8.stable.mono.official.6b1d9928d
+macOS: zip 129M, runtime+assembly entries (coreclr/hostfxr/CoreLib/Glance.*): 10
 macOS: PASS exported app ran 1 bot session headless, score=487, BOT MATCH, LOOP PASS (this Mac has the .NET SDK installed; a Mac without it is untested)
 Windows: LAYOUT OK (PE32+ executable (GUI) x86-64, for MS Wi); NOT RUN: no Windows machine available to the build
 Linux: PASS exported x86-64 binary ran 1 bot session headless in an emulated Ubuntu 24.04 container (needs libicu; no display, no GPU), score=487, BOT MATCH, LOOP PASS; real Linux hardware untested

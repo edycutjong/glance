@@ -1,4 +1,4 @@
-second-screen check 2026-12-19T22:29:44Z commit=36b4bcf
+second-screen check 2026-12-19T23:12:01Z commit=573de8e
 PASS --single: BOARD mode=single-screen screens=2 (F2 toggles it between runs)|
 PASS --second-screen 7: BOARD second screen 7 not present (screens=2): single-screen mode|BOARD mode=single-screen screens=2 (F2 toggles it between runs)|
 PASS --second-screen 1: BOARD mode=second-window screen=1 of 2 native_id=1 embedded=False unfocusable=True|
