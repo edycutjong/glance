@@ -42,7 +42,7 @@ Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10. **This Mac was also runni
 - Windows/Linux soak: not run.
 
 ## History of runs (every run, in order; nothing re-run until green without a line here)
-Rows 1–3 and 8 are reconstructed from the run logs I read while working (their raw files were not kept: †).
+Rows marked † are reconstructed from the run logs read while working; their raw files were not kept.
 
 | # | Harness | What changed | Result |
 |---|---|---|---|
