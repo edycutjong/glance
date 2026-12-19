@@ -364,10 +364,14 @@ public partial class LeaderboardView : Node2D
         {
             // the run just saved: its Field Map blooms again here, so the queue sees what that player missed
             Text(_display, "JUST IN", new Vector2(PanelLeft, 496), 44, Tokens.After, w, HorizontalAlignment.Left);
-            var who = _feed.LastRecordedId is { } id && _feed.Store!.RankOf(id) is { } rank
-                ? string.Create(Inv, $"{_feed.Callsign}  ·  #{rank.Rank} of {rank.Total}")
-                : _feed.Callsign;
-            Text(_body, who, new Vector2(PanelLeft + 180, 494), 32, Tokens.Ink, w - 204, HorizontalAlignment.Right);
+            var rankOf = _feed.LastRecordedId is { } id ? _feed.Store!.RankOf(id) : null;
+            var room = w - 24 - 176;
+            var who = rankOf is { } rk ? string.Create(Inv, $"{_feed.Callsign}  ·  #{rk.Rank} of {rk.Total}") : _feed.Callsign;
+            if (_body.GetStringSize(who, HorizontalAlignment.Left, -1, 30).X > room && rankOf is { } rk2)
+            {
+                who = string.Create(Inv, $"{_feed.Callsign}  ·  #{rk2.Rank}"); // long callsign: keep the rank, drop the total
+            }
+            Text(_body, who, new Vector2(PanelLeft + 176, 494), 30, Tokens.Ink, room, HorizontalAlignment.Right);
             var area = new Rect2(PanelLeft, 520, w - 24, (w - 24) * 9f / 16f);
             DrawRect(area, Tokens.Bg);
             var t = reduced ? float.MaxValue : now - _feed.JustInAtMs;
