@@ -178,6 +178,17 @@ public partial class GameView : Node2D, IBoardFeed
     public string Callsign => _callsign;
     public FieldMapPainter? BestMap => _bestMap;
     public bool ReducedMotion => _reducedMotion;
+    public FieldMapPainter? JustIn => _justIn;
+    public long JustInAtMs => _justInAtMs;
+    public string? JustInLine => _justInLine;
+    public string? Problem => _problem;
+
+    private FieldMapPainter? _justIn;
+    private long _justInAtMs;
+    private string? _justInLine;
+    private string? _problem;
+    private long _lastDayCheckMs;
+    private readonly List<string> _sittingRunIds = [];
 
     /// <summary>Configure a headless/windowed bot session before the node enters the tree.</summary>
     public void UseBot(BotProfile profile, ulong firstSeed, int sessions)
@@ -238,6 +249,7 @@ public partial class GameView : Node2D, IBoardFeed
             _store = null;
             Log("STORE ERROR " + ex.Message);
             Toast("leaderboard unavailable: " + ex.Message);
+            _problem = "scores unavailable: " + ex.Message;
         }
         NewDeckIfNewDay(force: true);
         RefreshBoard();
@@ -252,7 +264,11 @@ public partial class GameView : Node2D, IBoardFeed
         }
         _deckDay = today;
         var day = ulong.Parse(today.ToString("yyyyMMdd", Inv), Inv);
-        _deck = new CallsignDeck(day, _store?.UsedCallsigns);
+        // after an F3 reset the archived names are not in today's file any more: salt the order with the number of
+        // resets today so the fresh board does not replay the morning's callsigns
+        var archive = _store is null ? "" : Path.Combine(_store.DataDirectory, "archive");
+        var resets = Directory.Exists(archive) ? Directory.GetFiles(archive, "day-" + today.ToString("yyyy-MM-dd", Inv) + "*.jsonl").Length : 0;
+        _deck = new CallsignDeck(day + ((ulong)resets * 0x9E3779B97F4A7C15UL), _store?.UsedCallsigns);
         if (!force)
         {
             Log("DAY rollover " + today.ToString("yyyy-MM-dd", Inv));
@@ -334,6 +350,13 @@ public partial class GameView : Node2D, IBoardFeed
             FeedRingTicks(now, InsideRing());
         }
         _session.Update(now);
+        var wall = (long)Time.GetTicksMsec();
+        if (_session.State == SessionState.Attract && wall - _lastDayCheckMs > 5_000)
+        {
+            // a booth left idle overnight: roll the deck and the board at midnight, not at the next click
+            _lastDayCheckMs = wall;
+            NewDeckIfNewDay();
+        }
         if (_keyStep >= 0)
         {
             StepKeyTest();
@@ -503,6 +526,9 @@ public partial class GameView : Node2D, IBoardFeed
             _lastRecordedId = null;
             _lastRunId = null;
             _lastShownRunId = null;
+            _sittingRunIds.Clear();
+            _justIn = null;
+            _rankLine = "day archived";
             NewDeckIfNewDay(force: true);
             RefreshBoard();
         }
@@ -581,8 +607,10 @@ public partial class GameView : Node2D, IBoardFeed
                     NewDeckIfNewDay();
                     _callsign = _deck.Draw();
                     _lastRunId = null;
+                    _sittingRunIds.Clear();
+                    _rerollUsed = false; // one reroll per player (sitting), not per run
                 }
-                _rerollUsed = false;
+                _justIn = null;
                 _deltaLine = null;
                 _ringTicksFed = 0;
                 if (_botProfile is { } profile)
@@ -670,6 +698,20 @@ public partial class GameView : Node2D, IBoardFeed
             _store.Record(entry, result.Trace);
             _lastRecordedId = id;
             _lastRunId = id;
+            _sittingRunIds.Add(id);
+            _problem = null;
+            if (result.Ranked)
+            {
+                // monitor 2 replays this run's Field Map bloom in its panel ("just in"); stamped runs never reach it
+                _justIn = new FieldMapPainter(result);
+                _justInAtMs = (long)Time.GetTicksMsec();
+                _justInLine = result.Finding.Kind switch
+                {
+                    FindingKind.Named => string.Create(Inv, $"least noticed: {Geometry.CornerName(result.Finding.Corner!.Value)}, {result.Finding.Corners[(int)result.Finding.Corner.Value].Hits} of 8"),
+                    FindingKind.EvenField => "even field: no corner stood out",
+                    _ => "too few flares caught to compare corners",
+                };
+            }
             if (result.Ranked && _store.RankOf(id) is { } rank)
             {
                 _rankLine = string.Create(Inv, $"#{rank.Rank} of {rank.Total} today");
@@ -681,6 +723,7 @@ public partial class GameView : Node2D, IBoardFeed
         {
             Log("SAVE ERROR " + ex.Message);
             Toast("this run could not be saved: " + ex.Message, 8_000);
+            _problem = "last run not saved: " + ex.Message;
         }
 
         bool previousIsAgain() => _session.PreviousInSitting is not null && _lastRunId is not null;
@@ -707,7 +750,10 @@ public partial class GameView : Node2D, IBoardFeed
         var next = _deck.Draw();
         try
         {
-            _store.RerollCallsign(_lastRunId, next);
+            foreach (var id in _sittingRunIds)
+            {
+                _store.RerollCallsign(id, next); // every run of this sitting: one player, one name on the board
+            }
             _rerollUsed = true;
             _callsign = next;
             Log("REROLL " + next);

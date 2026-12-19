@@ -20,7 +20,14 @@ if [[ -n "${GLANCE_BIN:-}" ]]; then
   CMD=("$GLANCE_BIN")
 else
   GODOT_BIN="$(scripts/godot-bin.sh)"
-  dotnet build src/Glance.Game/Glance.Game.csproj -warnaserror -nologo -v quiet >>"$LOG" 2>&1 || { echo "booth-run: build failed, see $LOG"; exit 1; }
+  if ! dotnet build src/Glance.Game/Glance.Game.csproj -warnaserror -nologo -v quiet >>"$LOG" 2>&1; then
+    # a broken rebuild must not take the booth down: run the last good build if there is one
+    if ls src/Glance.Game/.godot/mono/temp/bin/*/Glance.Game.dll >/dev/null 2>&1; then
+      echo "booth-run: rebuild FAILED (see $LOG); running the last good build"
+    else
+      echo "booth-run: build failed and no earlier build exists, see $LOG"; exit 1
+    fi
+  fi
   # shellcheck disable=SC2206
   CMD=("$GODOT_BIN" ${GODOT_FLAGS:-} --path src/Glance.Game)
 fi

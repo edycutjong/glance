@@ -34,5 +34,14 @@ if [[ $EXPORT -eq 0 ]]; then
   (cd dist/playtest && rm -f GLANCE-playtest-macos.zip && zip -qry GLANCE-playtest-macos.zip "$(basename "$APP")" GLANCE-playtest.command)
   echo "playtest: handout zip $ROOT/dist/playtest/GLANCE-playtest-macos.zip (the app alone also starts in kiosk mode)"
 fi
+cat >dist/playtest/GLANCE-report.command <<CMD
+#!/usr/bin/env bash
+# GLANCE playtest report: today's runs (or: GLANCE-report.command 2026-12-26) as a Markdown file on the Desktop, opened.
+cd "$ROOT"
+DAY="\${1:-\$(date +%Y-%m-%d)}"
+OUT="\$HOME/Desktop/glance-playtest-\$DAY.md"
+dotnet run --project src/Glance.Soak -- --playtest-report "\$HOME/GLANCE-playtest" --day "\$DAY" >"\$OUT" && open "\$OUT"
+CMD
+chmod +x dist/playtest/GLANCE-report.command
 echo "playtest: launcher $ROOT/dist/playtest/GLANCE-playtest.command"
-echo "playtest: report  dotnet run --project src/Glance.Soak -- --playtest-report ~/GLANCE-playtest"
+echo "playtest: report   $ROOT/dist/playtest/GLANCE-report.command (double-click; writes ~/Desktop/glance-playtest-<day>.md)"

@@ -55,6 +55,8 @@ public sealed class LeaderboardStore : ILeaderboardStore
     private readonly SeededRandom? _random;
     private readonly List<LeaderboardEntry> _entries = [];
     private readonly HashSet<string> _reservedIds = new(StringComparer.Ordinal);
+    /// <summary>Callsigns rerolled away today: still "used", so the deck never hands them to someone else.</summary>
+    private readonly HashSet<string> _retiredCallsigns = new(StringComparer.Ordinal);
     private DateOnly _day;
     private bool _dayLoaded;
     private long _lastIdMs = -1;
@@ -96,7 +98,7 @@ public sealed class LeaderboardStore : ILeaderboardStore
 
     public IReadOnlyCollection<string> UsedCallsigns
     {
-        get { lock (_gate) { EnsureDay(); return _entries.Select(e => e.Callsign).Distinct(StringComparer.Ordinal).ToArray(); } }
+        get { lock (_gate) { EnsureDay(); return _entries.Select(e => e.Callsign).Concat(_retiredCallsigns).Distinct(StringComparer.Ordinal).ToArray(); } }
     }
 
     public IReadOnlyList<RankedLeaderboardEntry> TopToday(int count = 10)
@@ -208,6 +210,7 @@ public sealed class LeaderboardStore : ILeaderboardStore
             var index = _entries.FindIndex(e => string.Equals(e.Id, runId, StringComparison.Ordinal));
             if (index < 0) { throw new ArgumentException("Unknown run id.", nameof(runId)); }
             AppendEvent(runId, CallsignRerollEvent, value: callsign);
+            _retiredCallsigns.Add(_entries[index].Callsign);
             _entries[index] = _entries[index] with { Callsign = callsign };
             WriteSnapshot();
         }
@@ -315,6 +318,7 @@ public sealed class LeaderboardStore : ILeaderboardStore
     private RecoveryReport LoadDay()
     {
         _entries.Clear();
+        _retiredCallsigns.Clear();
         var truncated = 0;
         var garbage = 0;
         var wrongVersion = 0;
@@ -392,6 +396,7 @@ public sealed class LeaderboardStore : ILeaderboardStore
                     !string.IsNullOrWhiteSpace(value.GetString()) &&
                     byId.TryGetValue(run.GetString()!, out var index))
                 {
+                    _retiredCallsigns.Add(_entries[index].Callsign);
                     _entries[index] = _entries[index] with { Callsign = value.GetString()! };
                 }
             }

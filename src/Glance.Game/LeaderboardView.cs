@@ -18,6 +18,14 @@ public interface IBoardFeed
     /// <summary>Today's best human Field Map (replayed from its stored trace), drawn faintly behind the board.</summary>
     FieldMapPainter? BestMap { get; }
     bool ReducedMotion { get; }
+    /// <summary>The run just saved (ranked only): its Field Map blooms again in the board's panel.</summary>
+    FieldMapPainter? JustIn { get; }
+    /// <summary>Engine ticks (ms) when <see cref="JustIn"/> landed.</summary>
+    long JustInAtMs { get; }
+    /// <summary>The just-in run's finding in a few words.</summary>
+    string? JustInLine { get; }
+    /// <summary>A booth problem the queue should see (store unavailable, a run not saved); null when all is well.</summary>
+    string? Problem { get; }
 }
 
 /// <summary>
@@ -81,8 +89,13 @@ public partial class LeaderboardView : Node2D
 
     public override void _Process(double delta)
     {
-        if (_feed?.Store is null)
+        if (_feed is null)
         {
+            return;
+        }
+        if (_feed.Store is null)
+        {
+            QueueRedraw();
             return;
         }
         if (_pendingCapture is not null)
@@ -179,15 +192,23 @@ public partial class LeaderboardView : Node2D
 
     public override void _Draw()
     {
-        if (_feed?.Store is null)
+        if (_feed is null)
         {
+            return;
+        }
+        if (_feed.Store is null)
+        {
+            DrawRect(new Rect2(0, 0, 1920, 1080), Tokens.Bg);
+            Text(_display, "GLANCE", new Vector2(TableLeft, 104), 88, Tokens.Ink, 400, HorizontalAlignment.Left);
+            Text(_display, "SCORES UNAVAILABLE", new Vector2(0, 520), 96, Tokens.Alert, 1920);
+            Text(_body, (_feed.Problem ?? "") + "  ·  the game still plays; see the operator panel (F1) on the play screen", new Vector2(0, 600), 30, Tokens.Muted, 1920);
             return;
         }
         var now = Now();
         var reduced = _feed.ReducedMotion;
         DrawRect(new Rect2(0, 0, 1920, 1080), Tokens.Bg);
         // the day's best map, faint, behind everything (a static ghost from the stored trace, not a replay)
-        _feed.BestMap?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.13f, showNumerals: false);
+        _feed.BestMap?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.17f, showNumerals: false);
 
         // header
         Text(_display, "GLANCE", new Vector2(TableLeft, 104), 88, Tokens.Ink, 400, HorizontalAlignment.Left);
@@ -202,7 +223,14 @@ public partial class LeaderboardView : Node2D
 
         // footer: the offline promise and the honest line, both readable from the queue
         DrawLine(new Vector2(TableLeft, 1004), new Vector2(PanelRight, 1004), Tokens.Rule, 2f);
-        Text(_body, "Offline: no network, scores stay on this machine", new Vector2(TableLeft, 1050), 28, Tokens.Muted, 900, HorizontalAlignment.Left);
+        if (_feed.Problem is { } problem)
+        {
+            Text(_body, problem, new Vector2(TableLeft, 1050), 28, Tokens.Alert, 1100, HorizontalAlignment.Left);
+        }
+        else
+        {
+            Text(_body, "Offline: no network, scores stay on this machine", new Vector2(TableLeft, 1050), 28, Tokens.Muted, 900, HorizontalAlignment.Left);
+        }
         Text(_body, "A game, not a medical test.", new Vector2(PanelLeft - 200, 1050), 28, Tokens.Muted, PanelRight - PanelLeft + 200, HorizontalAlignment.Right);
     }
 
@@ -233,6 +261,9 @@ public partial class LeaderboardView : Node2D
         }
         if (_rows.Count == 0)
         {
+            var plate = new Rect2(TableLeft + 40, RowTop + (3.9f * RowH), TableRight - TableLeft - 80, 92);
+            DrawRect(plate, Tokens.Bg);
+            DrawRect(plate, Tokens.Rule, false, 2f);
             Text(_display, "FIRST RUN SETS TODAY'S SCORE TO BEAT", new Vector2(TableLeft, RowTop + (4.6f * RowH)), 56, Tokens.Ink, TableRight - TableLeft);
             return;
         }
@@ -256,8 +287,23 @@ public partial class LeaderboardView : Node2D
             var top = row.Rank == 1;
             Text(_data, row.RankLabel, new Vector2(x, y + 52), 40, (top ? Tokens.After : Tokens.Ink).WithAlpha(alpha), 110, HorizontalAlignment.Left);
             Text(_body, row.Callsign, new Vector2(x + 120, y + 52), 40, Tokens.Ink.WithAlpha(alpha), 380, HorizontalAlignment.Left);
-            Glyph(new Vector2(x + 534, y + (RowH / 2)), 30f, row, alpha);
-            Text(_body, row.CornerWord, new Vector2(x + 584, y + 50), 30, (row.Glyph == GlyphKind.Named ? Tokens.Ink : Tokens.Muted).WithAlpha(alpha), 240, HorizontalAlignment.Left);
+            // the corner glyph lands last: in from 2.4x with a red ring, the moment the queue reads the finding
+            var land = reduced || !a.Fresh ? 1f : FieldMapPainter.Ease(Mathf.Clamp((age - 300) / 550f, 0f, 1f));
+            var gc = new Vector2(x + 534, y + (RowH / 2));
+            if (land < 1f && age > 300)
+            {
+                Glyph(gc, 34f * (1f + (1.4f * (1f - land))), row, land * alpha);
+            }
+            else
+            {
+                Glyph(gc, 34f, row, alpha);
+            }
+            if (a.Fresh && !reduced && age is > 750 and < 1_500 && row.Glyph == GlyphKind.Named)
+            {
+                var k = (age - 750) / 750f;
+                DrawArc(gc, 34f + (k * 40f), 0, Mathf.Tau, 48, Tokens.Alert.WithAlpha(1f - k), 3f, true);
+            }
+            Text(_body, row.CornerWord, new Vector2(x + 584, y + 50), 34, (row.Glyph == GlyphKind.Named ? Tokens.Ink : Tokens.Muted).WithAlpha(alpha), 240, HorizontalAlignment.Left);
             var shownScore = reduced || !a.Fresh ? row.Score : (int)Mathf.Round(row.Score * FieldMapPainter.Ease(Mathf.Clamp((age - 200) / 900f, 0f, 1f)));
             Text(_data, shownScore.ToString(Inv), new Vector2(TableRight - 440, y + 54), 50, Tokens.Ink.WithAlpha(alpha), 220, HorizontalAlignment.Right);
             Text(_data, string.Create(Inv, $"{row.EdgeMs} ms"), new Vector2(TableRight - 200, y + 50), 32, Tokens.Muted.WithAlpha(alpha), 200, HorizontalAlignment.Right);
@@ -273,67 +319,88 @@ public partial class LeaderboardView : Node2D
     private void DrawPanel(long now, bool reduced)
     {
         var w = PanelRight - PanelLeft;
-        DrawRect(new Rect2(PanelLeft - 24, 168, w + 24, 812), Tokens.Bg.WithAlpha(0.72f));
+        DrawRect(new Rect2(PanelLeft - 24, 168, w + 24, 812), Tokens.Bg.WithAlpha(0.8f));
         DrawRect(new Rect2(PanelLeft - 24, 168, w + 24, 812), Tokens.Rule, false, 2f);
 
-        Text(_display, "BEAT THIS", new Vector2(PanelLeft, 236), 48, Tokens.Muted, w, HorizontalAlignment.Left);
+        Text(_display, "BEAT THIS", new Vector2(PanelLeft, 222), 44, Tokens.Muted, w, HorizontalAlignment.Left);
         if (_rows.Count == 0)
         {
-            Text(_data, "—", new Vector2(PanelLeft, 420), 170, Tokens.Rule.Lightened(0.2f), w, HorizontalAlignment.Left);
-            Text(_body, "no score yet today", new Vector2(PanelLeft, 480), 32, Tokens.Muted, w, HorizontalAlignment.Left);
+            Text(_data, "—", new Vector2(PanelLeft, 360), 140, Tokens.Rule.Lightened(0.2f), w, HorizontalAlignment.Left);
+            Text(_body, "no score yet today", new Vector2(PanelLeft, 410), 34, Tokens.Muted, w, HorizontalAlignment.Left);
         }
         else
         {
             var best = _rows[0];
             var since = now - _beatChangedAtMs;
             var fresh = !reduced && since < 6_000;
-            Text(_data, best.Score.ToString(Inv), new Vector2(PanelLeft, 420), 170, fresh ? Tokens.After : Tokens.Ink, w, HorizontalAlignment.Left);
-            Text(_body, best.Callsign, new Vector2(PanelLeft, 480), 36, Tokens.Ink, w, HorizontalAlignment.Left);
+            Text(_data, best.Score.ToString(Inv), new Vector2(PanelLeft, 360), 140, fresh ? Tokens.After : Tokens.Ink, w, HorizontalAlignment.Left);
+            Text(_body, best.Callsign, new Vector2(PanelLeft, 410), 34, Tokens.Ink, w, HorizontalAlignment.Left);
             if (fresh)
             {
-                Text(_display, "NEW BEST", new Vector2(PanelLeft, 532), 40, Tokens.After.WithAlpha(Mathf.Clamp((6_000 - since) / 1_000f, 0f, 1f)), w, HorizontalAlignment.Left);
+                Text(_display, "NEW BEST", new Vector2(PanelLeft, 222), 44, Tokens.After.WithAlpha(Mathf.Clamp((6_000 - since) / 1_000f, 0f, 1f)), w - 24, HorizontalAlignment.Right);
             }
         }
+        DrawLine(new Vector2(PanelLeft, 440), new Vector2(PanelRight - 24, 440), Tokens.Rule, 2f);
 
-        // who is at the other screen right now (no live score: the map stays a surprise until the run ends)
-        DrawLine(new Vector2(PanelLeft, 580), new Vector2(PanelRight - 24, 580), Tokens.Rule, 2f);
-        Text(_display, "NOW PLAYING", new Vector2(PanelLeft, 640), 48, Tokens.Muted, w, HorizontalAlignment.Left);
         var state = _feed.State;
+        var justIn = _feed.JustIn;
         if (state is SessionState.Countdown or SessionState.Playing)
         {
+            // who is at the other screen right now (no live score: the map stays a surprise until the run ends)
+            Text(_display, "NOW PLAYING", new Vector2(PanelLeft, 496), 44, Tokens.Muted, w, HorizontalAlignment.Left);
             var pulse = reduced ? 1f : 0.55f + (0.45f * Mathf.Sin(now / 260f));
-            DrawCircle(new Vector2(PanelLeft + 16, 708), 12f, Tokens.After.WithAlpha(pulse));
-            Text(_body, _feed.Callsign, new Vector2(PanelLeft + 44, 722), 44, Tokens.Ink, w - 44, HorizontalAlignment.Left);
+            DrawCircle(new Vector2(PanelLeft + 16, 556), 12f, Tokens.After.WithAlpha(pulse));
+            Text(_body, _feed.Callsign, new Vector2(PanelLeft + 44, 570), 44, Tokens.Ink, w - 44, HorizontalAlignment.Left);
             var left = state == SessionState.Countdown ? Constants.RunLengthMs : Constants.RunLengthMs - _feed.PlayMs;
             var frac = Mathf.Clamp(left / (float)Constants.RunLengthMs, 0f, 1f);
-            var bar = new Rect2(PanelLeft, 760, w - 24, 14);
+            var bar = new Rect2(PanelLeft, 608, w - 24, 14);
             DrawRect(bar, Tokens.Rule);
             DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * frac, bar.Size.Y)), Tokens.Ink.WithAlpha(0.8f));
-            Text(_data, string.Create(Inv, $"{Mathf.CeilToInt(left / 1000f)} s left"), new Vector2(PanelLeft, 816), 32, Tokens.Muted, w, HorizontalAlignment.Left);
+            Text(_data, string.Create(Inv, $"{Mathf.CeilToInt(left / 1000f)} s left"), new Vector2(PanelLeft, 664), 32, Tokens.Muted, w, HorizontalAlignment.Left);
+            Text(_body, "their Field Map appears here when the run ends", new Vector2(PanelLeft, 720), 28, Tokens.Muted, w - 24, HorizontalAlignment.Left);
+            DrawLegend(w);
         }
-        else if (state == SessionState.Result)
+        else if (justIn is not null)
         {
-            Text(_body, _feed.Callsign, new Vector2(PanelLeft, 722), 44, Tokens.Ink, w, HorizontalAlignment.Left);
-            Text(_body, "reading their Field Map", new Vector2(PanelLeft, 770), 32, Tokens.Muted, w, HorizontalAlignment.Left);
+            // the run just saved: its Field Map blooms again here, so the queue sees what that player missed
+            Text(_display, "JUST IN", new Vector2(PanelLeft, 496), 44, Tokens.After, w, HorizontalAlignment.Left);
+            var who = _feed.LastRecordedId is { } id && _feed.Store!.RankOf(id) is { } rank
+                ? string.Create(Inv, $"{_feed.Callsign}  ·  #{rank.Rank} of {rank.Total}")
+                : _feed.Callsign;
+            Text(_body, who, new Vector2(PanelLeft + 180, 494), 32, Tokens.Ink, w - 204, HorizontalAlignment.Right);
+            var area = new Rect2(PanelLeft, 520, w - 24, (w - 24) * 9f / 16f);
+            DrawRect(area, Tokens.Bg);
+            var t = reduced ? float.MaxValue : now - _feed.JustInAtMs;
+            justIn.Draw(this, area, t, _data, 1f, showNumerals: false);
+            DrawRect(area, Tokens.Rule, false, 2f);
+            var named = justIn.Result.Finding.Kind == FindingKind.Named;
+            var lineAlpha = reduced ? 1f : Mathf.Clamp((t - justIn.BloomEndMs) / 400f, 0f, 1f);
+            Text(_body, _feed.JustInLine ?? "", new Vector2(PanelLeft, area.End.Y + 52), 32, (named ? Tokens.Alert : Tokens.Ink).WithAlpha(lineAlpha), w - 24, HorizontalAlignment.Left);
+            Text(_body, "amber = caught  ·  ring = missed", new Vector2(PanelLeft, area.End.Y + 96), 28, Tokens.Muted, w - 24, HorizontalAlignment.Left);
         }
         else
         {
+            Text(_display, "NOW PLAYING", new Vector2(PanelLeft, 496), 44, Tokens.Muted, w, HorizontalAlignment.Left);
             if (SingleScreen)
             {
                 // this board replaces the attract screen, so it carries the attract's one instruction sentence
-                Text(_body, "Keep your cursor in the ring.", new Vector2(PanelLeft, 706), 34, Tokens.Ink, w, HorizontalAlignment.Left);
-                Text(_body, "Click when amber flashes.", new Vector2(PanelLeft, 750), 34, Tokens.Ink, w, HorizontalAlignment.Left);
+                Text(_body, "Keep your cursor in the ring.", new Vector2(PanelLeft, 566), 34, Tokens.Ink, w, HorizontalAlignment.Left);
+                Text(_body, "Click when amber flashes.", new Vector2(PanelLeft, 610), 34, Tokens.Ink, w, HorizontalAlignment.Left);
                 var pulse = reduced ? 1f : 0.8f + (0.2f * Mathf.Sin(now / 310f));
-                Text(_display, "CLICK TO START", new Vector2(PanelLeft, 828), 52, Tokens.After.WithAlpha(pulse), w, HorizontalAlignment.Left);
+                Text(_display, "CLICK TO START", new Vector2(PanelLeft, 690), 52, Tokens.After.WithAlpha(pulse), w, HorizontalAlignment.Left);
             }
             else
             {
-                Text(_body, "Nobody. You're next:", new Vector2(PanelLeft, 722), 40, Tokens.Ink, w, HorizontalAlignment.Left);
-                Text(_body, "click the other screen to start.", new Vector2(PanelLeft, 770), 32, Tokens.Muted, w, HorizontalAlignment.Left);
+                Text(_body, "Nobody. You're next:", new Vector2(PanelLeft, 566), 40, Tokens.Ink, w, HorizontalAlignment.Left);
+                Text(_body, "click the other screen to start.", new Vector2(PanelLeft, 614), 32, Tokens.Muted, w, HorizontalAlignment.Left);
             }
+            DrawLegend(w);
         }
+    }
 
-        // what the glyph means, once, at the bottom of the panel
+    /// <summary>What the glyph means, once, at the bottom of the panel.</summary>
+    private void DrawLegend(float w)
+    {
         DrawLine(new Vector2(PanelLeft, 864), new Vector2(PanelRight - 24, 864), Tokens.Rule, 2f);
         var legend = new BoardRow("legend", "", 0, "", 0, 0, GlyphKind.Named, Glance.Core.Corner.LowerRight, "lower right");
         Glyph(new Vector2(PanelLeft + 30, 916), 26f, legend, 1f);

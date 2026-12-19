@@ -109,6 +109,18 @@ public sealed class BoardTests : IDisposable
     }
 
     [Fact]
+    public void A_rerolled_away_callsign_stays_used_for_the_day_after_a_restart()
+    {
+        var store = Open();
+        var entry = Record(store, Play(BotProfile.Perfect, 8), "AMBER-OWL");
+        store.RerollCallsign(entry.Id, "QUIET-HERON");
+        Assert.Contains("AMBER-OWL", store.UsedCallsigns);
+        Assert.Contains("AMBER-OWL", Open().UsedCallsigns);
+        var deck = new CallsignDeck(20261219, Open().UsedCallsigns);
+        for (var i = 0; i < 300; i++) { Assert.NotEqual("AMBER-OWL", deck.Draw()); }
+    }
+
+    [Fact]
     public void Reroll_fold_survives_a_torn_events_line()
     {
         var store = Open();

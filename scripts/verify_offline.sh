@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Offline proof (architecture.md "no network endpoints"): runs real sessions with both windows open and samples
 # `lsof -nP -i -a -p <pid>` every 0.5 s for the whole run. PASS = zero non-loopback internet sockets in every sample.
+# Second proof (macOS): the same game, headless, inside a sandbox that denies ALL networking (sandbox-exec deny
+# network*): it must still play full sessions and save every run. Sampling can miss a short connection; this cannot.
 # Usage: scripts/verify_offline.sh [sessions] [--human]
 #   default: a seeded bot plays in real time (1 session ~ 70 s); --human: you play, sampling runs until you quit.
 set -euo pipefail
@@ -33,4 +35,16 @@ echo "offline: $n lsof samples over the run(s), $seen with any internet socket, 
 echo "offline: $board"
 echo "offline: runs saved $saved; $(grep -c . "$DATA"/day-*.jsonl 2>/dev/null || echo 0) lines in the day file"
 if [[ -s "$SAMPLES" ]]; then echo "offline: sockets seen:"; sort -u "$SAMPLES" | head -20; fi
-[[ $n -gt 10 && $bad -eq 0 && $saved -ge 1 ]] && echo "OFFLINE PASS" || { echo "OFFLINE FAIL"; tail -20 "$LOG"; exit 1; }
+[[ $n -gt 10 && $bad -eq 0 && $saved -ge 1 ]] || { echo "OFFLINE FAIL"; tail -20 "$LOG"; exit 1; }
+if command -v sandbox-exec >/dev/null 2>&1; then
+  NO_NET='(version 1)(allow default)(deny network*)'
+  if sandbox-exec -p "$NO_NET" curl -s --max-time 4 -o /dev/null https://example.com; then echo "OFFLINE FAIL (sandbox did not block a network call)"; exit 1; fi
+  SLOG="$(mktemp)"; SDATA="$(mktemp -d)"
+  sandbox-exec -p "$NO_NET" "$GODOT_BIN" --headless --path src/Glance.Game --fixed-fps 60 -- --bot blind-lower-right --demo-seed 20261226 --sessions 3 --data-dir "$SDATA" >"$SLOG" 2>&1 || { echo "OFFLINE FAIL (game failed with networking denied)"; tail -20 "$SLOG"; exit 1; }
+  ssaved=$(grep -c '^SAVED ' "$SLOG" || true)
+  grep -q '^LOOP PASS' "$SLOG" && [[ $ssaved -eq 3 ]] || { echo "OFFLINE FAIL (networking denied: $ssaved of 3 saved)"; exit 1; }
+  echo "offline: networking denied by the OS sandbox (a sandboxed curl cannot even resolve a host): 3 of 3 sessions played and saved, LOOP PASS"
+else
+  echo "offline: sandbox-exec not available on this OS; sampling proof only"
+fi
+echo "OFFLINE PASS"
