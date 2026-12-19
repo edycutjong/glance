@@ -56,6 +56,30 @@ public class RunTests
         Assert.Equal(1, run.FalseAlarms);
     }
 
+    [Theory]
+    [InlineData(250, ClickOutcome.Echo)]
+    [InlineData(251, ClickOutcome.FalseAlarm)]
+    public void The_echo_window_ends_at_exactly_250_ms(int after, ClickOutcome expected)
+    {
+        var run = NewRun();
+        var slot = FirstFlare(run);
+        Assert.Equal(ClickOutcome.Hit, run.Click(slot.OnsetMs + 300));
+        Assert.Equal(expected, run.Click(slot.OnsetMs + 300 + after));
+        Assert.Equal(expected == ClickOutcome.Echo ? 0 : 1, run.FalseAlarms);
+    }
+
+    [Theory]
+    [InlineData(119, ClickOutcome.Ignored)]
+    [InlineData(120, ClickOutcome.WarmupHit)]
+    [InlineData(1_000, ClickOutcome.WarmupHit)]
+    [InlineData(1_001, ClickOutcome.Ignored)]
+    public void Warmup_windows_use_the_same_120_to_1000_ms_edges(int after, ClickOutcome expected)
+    {
+        var run = NewRun();
+        Assert.Equal(expected, run.Click(Constants.WarmupOnsetsMs[0] + after));
+        Assert.Equal(0, run.FalseAlarms);
+    }
+
     [Fact]
     public void More_than_three_false_alarms_in_5_s_throttle_input_and_throttled_clicks_resolve_nothing()
     {
@@ -142,6 +166,20 @@ public class RunTests
         Assert.Equal(133.33, run.Flares[1].PresentedMs, 2); // 130.5 ms -> 8 frames
         Assert.Equal(200, run.Flares[2].PresentedMs, 6); // 195.75 ms -> 12 frames
         Assert.True(run.Flares[f1.FlareIndex].Resolved && !run.Flares[f1.FlareIndex].Hit);
+    }
+
+    [Fact]
+    public void Hit_miss_hit_steps_the_staircase_down_up_down_in_whole_frames()
+    {
+        var run = NewRun();
+        var f = run.Schedule.Slots.Where(s => s.IsFlare).Take(4).ToArray();
+        Assert.Equal(ClickOutcome.Hit, run.Click(f[0].OnsetMs + 300)); // 150 -> 130.5
+        run.AdvanceTo(f[2].OnsetMs + 1); // f1 missed: 130.5 -> 195.75
+        Assert.Equal(ClickOutcome.Hit, run.Click(f[2].OnsetMs + 300)); // 195.75 -> 170.30
+        run.AdvanceTo(f[3].OnsetMs + 1);
+        var presented = run.Flares.Take(4).Select(x => Math.Round(x.PresentedMs, 2)).ToArray();
+        Assert.Equal(new[] { 150.0, 133.33, 200.0, 166.67 }, presented); // 9, 8, 12, 10 frames at 60 Hz
+        Assert.Equal(new[] { true, false, true }, run.Flares.Take(3).Select(x => x.Hit).ToArray());
     }
 
     [Fact]

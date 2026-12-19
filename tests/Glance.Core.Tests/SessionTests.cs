@@ -128,6 +128,31 @@ public class SessionTests
         Assert.Equal(SessionState.Playing, m.State);
     }
 
+    [Theory]
+    [InlineData(31_900, true)]
+    [InlineData(32_000, false)]
+    public void Going_idle_aborts_only_if_the_abort_lands_before_45_s_of_play(int lastMoveAtPlayMs, bool aborts)
+    {
+        var m = NewMachine();
+        long now = 0;
+        m.Click(now);
+        m.Update(3_000);
+        Assert.Equal(SessionState.Playing, m.State);
+        var start = m.StateStartMs;
+        for (now = start; now < start + lastMoveAtPlayMs; now += 100)
+        {
+            m.Activity(now);
+            m.RingTick(true);
+        }
+        m.Activity(start + lastMoveAtPlayMs);
+        for (now = start + lastMoveAtPlayMs; now <= start + 46_000; now += 50)
+        {
+            m.Update(now);
+        }
+        Assert.Equal(aborts ? 1 : 0, m.RunsAborted);
+        Assert.Equal(aborts ? SessionState.Attract : SessionState.Playing, m.State);
+    }
+
     [Fact]
     public void A_player_who_stops_after_32_s_still_gets_a_recorded_run()
     {

@@ -87,7 +87,9 @@ internal static class Calibrate
         var mixScores = mix.Where(r => r.Ranked).Select(r => (double)r.Score).Order().ToArray();
         var p10 = Percentile(mixScores, 0.10);
         var p90 = Percentile(mixScores, 0.90);
-        bars.Add(("the 1,000-run soak mix (ranked runs) spans >= 150 points between p10 and p90", $"p10 {p10:0} · p90 {p90:0} · spread {p90 - p10:0} (n = {mixScores.Length} ranked of {mix.Count} recorded)", p90 - p10 >= 150));
+        var medianScores = results[BotProfile.Median].Where(r => r.Ranked).Select(r => (double)r.Score).Order().ToArray();
+        var withinMedian = Percentile(medianScores, 0.9) - Percentile(medianScores, 0.1);
+        bars.Add(("the 1,000-run soak mix (ranked runs) spans >= 150 points between p10 and p90", string.Create(Inv, $"p10 {p10:0} · p90 {p90:0} · spread {p90 - p10:0} (n = {mixScores.Length} ranked of {mix.Count} recorded); for scale, one `median` profile alone spreads {withinMedian:0}"), p90 - p10 >= 150));
         var spots = results[BotProfile.Median].Select(r => (double)r.SpotsWithNumeral).Order().ToArray();
         var spotsMedian = Percentile(spots, 0.5);
         bars.Add(("`median`: at least 14 of 28 spots carry a numeral in a median run", $"median run {spotsMedian:0} of 28 (p10 {Percentile(spots, 0.1):0}, p90 {Percentile(spots, 0.9):0})", spotsMedian >= 14));
@@ -269,25 +271,32 @@ internal static class Calibrate
         sb.AppendLine();
         sb.AppendLine("## Per-profile summary");
         sb.AppendLine();
-        sb.AppendLine("| Profile | Runs | Ranked | Score p10 · p50 · p90 (ranked) | Edge speed p50 (ms) | Caught p50 (of 36) | Named / even / too few | FA p50 |");
-        sb.AppendLine("|---|---|---|---|---|---|---|---|");
+        sb.AppendLine("| Profile | Runs | Ranked | Score p10 · p50 · p90 (ranked) | Edge speed p50 (ms) | Caught p50 (of 36) | Named / even / too few | Named per corner LR · LL · UL · UR (max/min) | FA p50 |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
         foreach (var (p, rs) in results)
         {
             var ranked = rs.Where(r => r.Ranked).Select(r => (double)r.Score).Order().ToArray();
             var edge = rs.Select(r => (double)r.EdgeSpeedMs).Order().ToArray();
             var caught = rs.Select(r => (double)r.FlaresCaught).Order().ToArray();
             var fa = rs.Select(r => (double)r.FalseAlarms).Order().ToArray();
-            var named = rs.Count(r => Refind(r, alpha).Kind == FindingKind.Named);
-            var even = rs.Count(r => Refind(r, alpha).Kind == FindingKind.EvenField);
+            var findings = rs.Select(r => Refind(r, alpha)).ToArray();
+            var named = findings.Count(f => f.Kind == FindingKind.Named);
+            var perCorner = new int[4];
+            foreach (var f in findings.Where(f => f.Kind == FindingKind.Named))
+            {
+                perCorner[(int)f.Corner!.Value]++;
+            }
+            var cornerCol = string.Join(" · ", perCorner) + (named == 0 ? "" : perCorner.Min() == 0 ? " (∞)" : string.Create(Inv, $" ({(double)perCorner.Max() / perCorner.Min():0.00})"));
+            var even = findings.Count(f => f.Kind == FindingKind.EvenField);
             var few = rs.Count(r => r.Finding.Kind == FindingKind.TooFew);
             var scoreCol = ranked.Length == 0 ? "— (none ranked)" : $"{Percentile(ranked, .1):0} · {Percentile(ranked, .5):0} · {Percentile(ranked, .9):0}";
             sb.AppendLine(string.Create(Inv,
-                $"| `{p.Slug()}` | {rs.Length:N0} | {Pct((double)rs.Count(r => r.Ranked) / rs.Length)} | {scoreCol} | {Percentile(edge, .5):0} | {Percentile(caught, .5):0} | {named} / {even} / {few} | {Percentile(fa, .5):0} |"));
+                $"| `{p.Slug()}` | {rs.Length:N0} | {Pct((double)rs.Count(r => r.Ranked) / rs.Length)} | {scoreCol} | {Percentile(edge, .5):0} | {Percentile(caught, .5):0} | {named} / {even} / {few} | {cornerCol} | {Percentile(fa, .5):0} |"));
         }
         sb.AppendLine();
         sb.AppendLine(string.Create(Inv, $"Soak mix (soak.md proportions, 1,000 draws, walk-away runs aborted and not recorded): {mix.Count} recorded, {mix.Count(r => r.Ranked)} ranked."));
         sb.AppendLine();
-        sb.AppendLine("Interpretations stated, not tuned: \"no corner named more than 2x as often as another\" is measured on the eight even-field profiles pooled (the per-profile rows above show each corner as well); \"at least 14 of 28 spots in a median run\" is the median, over `median`-profile runs, of the number of spots that carry a numeral; the p10-p90 spread is over the ranked runs of the 1,000-draw soak mix.");
+        sb.AppendLine("Interpretations stated, not tuned: \"no corner named more than 2x as often as another\" is measured on the eight even-field profiles pooled (the per-profile rows above show each corner as well); \"at least 14 of 28 spots in a median run\" is the median, over `median`-profile runs, of the number of spots that carry a numeral; the p10-p90 spread is over the ranked runs of the 1,000-draw soak mix. Per-profile corner ratios on even-field profiles are small-count noise (tens of named runs out of thousands) and are shown for transparency, not as a bar.");
         return sb.ToString();
     }
 }
