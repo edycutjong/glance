@@ -1,0 +1,10 @@
+# vsync ON (as shipped): with vsync the measured work_* includes the swap-chain wait, so the frame budget number is in frametime-p1d-novsync.txt; the number this file proves is missed_vsync (frames later than 1.5 periods of the 60 Hz display)
+# GLANCE frame-time probe — 2026-12-19T14:25Z, commit fe95ec2, Apple M1 Max, macOS 27.2.1, 4.8.stable.mono.official.6b1d9928d
+# real time, windowed play 1920x1080 + leaderboard window, bot 'median' x 2 sessions; work = process + render-setup CPU + viewport CPU render (ms); gpu = measured viewport GPU time
+BOARD mode=second-window screen=1 of 2 native_id=1 embedded=False unfocusable=True
+LOOP PASS sessions=2 mismatches=0 back_in_attract=true live_run=False
+FRAMES n=11311 refresh_hz=60 work_p50=14.25 work_p95=21.61 work_p99=23.38 work_max=81.58 over_100ms=0 missed_vsync=93
+state=Attract n=144 work_p50=14.47 work_p95=22.43 work_p99=23.52 work_max=27.41
+state=Countdown n=440 work_p50=14.06 work_p95=21.36 work_p99=21.86 work_max=29.31
+state=Playing n=8516 work_p50=14.27 work_p95=21.48 work_p99=22.15 work_max=40.72
+state=Result n=2211 work_p50=14.24 work_p95=22.39 work_p99=27.18 work_max=81.58

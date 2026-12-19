@@ -54,5 +54,29 @@ public static class Tokens
         return new SystemFont { FontNames = fallback, Antialiasing = TextServer.FontAntialiasing.Gray };
     }
 
+    private static readonly int[] PrewarmSizes = [18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 40, 44, 46, 48, 50, 52, 56, 64, 72, 88, 128, 150];
+    private const string PrewarmGlyphs = " !\"#%&'()*+,-./0123456789:;<=>?ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz·—↻×";
+
+    /// <summary>
+    /// Draw every glyph the screens use, at every size they use, fully transparent, one face per call: the font
+    /// cache rasterises them while the attract screen idles instead of on the frame the result appears (a measured
+    /// ~100 ms hitch on the Playing -> Result frame before this). Returns false once all three faces are done.
+    /// </summary>
+    public static bool Prewarm(CanvasItem ci, int step)
+    {
+        Font[] faces = [Display(), Body(), Data()];
+        if (step >= faces.Length)
+        {
+            return false;
+        }
+        var y = -400f;
+        foreach (var size in PrewarmSizes)
+        {
+            ci.DrawString(faces[step], new Vector2(-4000, y), PrewarmGlyphs, HorizontalAlignment.Left, -1, size, new Color(0, 0, 0, 0));
+            y -= size;
+        }
+        return true;
+    }
+
     public static Color WithAlpha(this Color c, float a) => new(c.R, c.G, c.B, c.A * a);
 }

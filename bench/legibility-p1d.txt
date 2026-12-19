@@ -1,0 +1,7 @@
+# GLANCE flare legibility proxy — 2026-12-19T14:31Z, commit fe95ec2; 10 s of real play (run time ~21-31 s, seed 20261226, bot median), movie maker 60 fps PNG -> x264
+# encodes: source (crf 10), e1080 = 1080p60 6 Mbps, e720 = 720p60 3 Mbps, e480 = 480p30 1 Mbps; analysed at 480x270; a frame 'shows a flare' when >= 12 px have R-B >= 60 and the blob's centroid is itself amber (filled disc, not the hollow hit-pulse ring)
+# encode | fps | frames | flares seen | frames per flare (min/median) | ms per flare (min) | peak R-B (median of flare peaks; source amber = 223)
+source | 60 | 600 | 7 | 9/11 | 150 | 228
+e1080 | 60 | 600 | 7 | 9/11 | 150 | 228
+e720 | 60 | 600 | 7 | 9/11 | 150 | 228
+e480 | 30 | 300 | 7 | 4/6 | 133 | 230

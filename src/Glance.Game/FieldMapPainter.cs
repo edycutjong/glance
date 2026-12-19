@@ -268,6 +268,79 @@ public sealed class FieldMapPainter
         ci.DrawLine(new Vector2(area.Position.X, y), new Vector2(area.End.X, y), Tokens.Ink.WithAlpha(0.9f * alpha), 2f);
     }
 
+    /// <summary>
+    /// Monitor 2's live map: the same printout grammar (ruled grid, isopters, 28 test spots), painted up to
+    /// <paramref name="cursorMs"/> of run time from the catches seen so far. A spot turns amber at the moment of the
+    /// run it was first caught, with one expanding ring; nothing marks a miss until the map completes (the finished
+    /// printout then takes over). Returns the number of flares caught up to the cursor.
+    /// </summary>
+    public static int DrawLive(CanvasItem ci, Rect2 area, IReadOnlyList<(int TimeMs, int Location)> catches, long cursorMs, bool reduced)
+    {
+        var sx = area.Size.X / (float)Constants.CanvasWidth;
+        var sy = area.Size.Y / (float)Constants.CanvasHeight;
+        var c = area.Position + new Vector2((float)Constants.CenterX * sx, (float)Constants.CenterY * sy);
+        for (var gx = 1; gx < 16; gx++)
+        {
+            var x = area.Position.X + (area.Size.X * gx / 16f);
+            ci.DrawLine(new Vector2(x, area.Position.Y), new Vector2(x, area.End.Y), Tokens.Rule, 1f);
+        }
+        for (var gy = 1; gy < 9; gy++)
+        {
+            var y = area.Position.Y + (area.Size.Y * gy / 9f);
+            ci.DrawLine(new Vector2(area.Position.X, y), new Vector2(area.End.X, y), Tokens.Rule, 1f);
+        }
+        for (var ring = 0; ring < 3; ring++)
+        {
+            var k = (float)Constants.RingScales[ring];
+            var pts = new Vector2[73];
+            for (var i = 0; i < pts.Length; i++)
+            {
+                var th = Mathf.Tau * i / 72f;
+                pts[i] = c + new Vector2((float)(Constants.EllipseA * k) * sx * Mathf.Cos(th), (float)(Constants.EllipseB * k) * sy * Mathf.Sin(th));
+            }
+            ci.DrawPolyline(pts, Tokens.Before.WithAlpha(0.42f), 1.2f, true);
+        }
+        ci.DrawArc(c, (float)Constants.RingRadius * sx, 0, Mathf.Tau, 32, Tokens.Muted.WithAlpha(0.6f), 1.2f, true);
+        var mm = new Rect2(
+            area.Position + new Vector2((float)Constants.MinimapLeft * sx, (float)Constants.MinimapTop * sy),
+            new Vector2((float)Constants.MinimapSize * sx, (float)Constants.MinimapSize * sy));
+        ci.DrawRect(mm, Tokens.Rule.Lightened(0.15f), false, 1.5f);
+
+        var firstAt = new long[Constants.Locations];
+        Array.Fill(firstAt, long.MaxValue);
+        var caught = 0;
+        foreach (var (t, loc) in catches)
+        {
+            if (t > cursorMs)
+            {
+                continue;
+            }
+            caught++;
+            firstAt[loc] = Math.Min(firstAt[loc], t);
+        }
+        var scale = area.Size.X / 1344f; // the result screen's map width: spots keep their proportion
+        for (var loc = 0; loc < Constants.Locations; loc++)
+        {
+            var p = MapPoint(area, loc);
+            var r = (Geometry.IsMinimap(loc) ? SpotRadius * 0.6f : SpotRadius) * scale;
+            if (firstAt[loc] != long.MaxValue)
+            {
+                var since = cursorMs - firstAt[loc];
+                if (!reduced && since < 520)
+                {
+                    var u = since / 520f;
+                    ci.DrawArc(p, r + (u * 30f * scale), 0, Mathf.Tau, 40, Tokens.After.WithAlpha((1f - u) * 0.9f), 2.5f, true);
+                }
+                ci.DrawCircle(p, r, Tokens.After, true, -1, true);
+            }
+            else
+            {
+                ci.DrawCircle(p, r, Tokens.Before.WithAlpha(0.8f), false, 1.5f, true);
+            }
+        }
+        return caught;
+    }
+
     private static Rect2 QuadrantRect(Rect2 area, Vector2 c, Corner corner) => corner switch
     {
         Corner.LowerRight => new Rect2(c, area.End - c),

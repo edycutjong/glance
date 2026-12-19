@@ -1,0 +1,29 @@
+# GLANCE procedural sound cues — measured 2026-12-19T14:10Z on commit fe95ec2
+# cue | duration_s | mean_dBFS | peak_dBFS   (16-bit mono 44.1 kHz, synthesised in src/Glance.Game/Sfx.cs; no audio files shipped)
+CatchInner | 0.220 | -23.2 | -9.7
+CatchMiddle | 0.240 | -23.2 | -9.6
+CatchMinimap | 0.235 | -24.8 | -12.1
+CatchOuter | 0.280 | -22.6 | -9.1
+Count | 0.085 | -13.4 | -9.7
+Dot00 | 0.120 | -30.7 | -17.6
+Dot01 | 0.120 | -30.7 | -17.2
+Dot02 | 0.120 | -30.7 | -17.5
+Dot03 | 0.120 | -30.7 | -17.5
+Dot04 | 0.120 | -30.7 | -17.3
+Dot05 | 0.120 | -30.7 | -17.5
+Dot06 | 0.120 | -30.7 | -17.2
+Dot07 | 0.120 | -30.7 | -17.1
+Dot08 | 0.120 | -30.7 | -17.2
+Dot09 | 0.120 | -30.7 | -17.5
+Dot10 | 0.120 | -30.7 | -17.2
+Dot11 | 0.120 | -30.7 | -17.2
+Even | 0.500 | -25.4 | -9.2
+FalseAlarm | 0.050 | -22.8 | -11.9
+Go | 0.160 | -12.1 | -8.6
+Hover | 0.012 | -38.6 | -28.3
+Press | 0.025 | -29.0 | -17.7
+Print | 0.520 | -38.2 | -15.0
+RingLost | 0.130 | -27.3 | -16.8
+RunEnd | 0.340 | -14.4 | -10.8
+Stamp | 0.240 | -17.3 | -7.8
+# loudest peak: -7.8 dBFS -> PASS (no clipping)

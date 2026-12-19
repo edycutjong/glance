@@ -63,6 +63,21 @@ public sealed partial class Sfx : Node
         }
     }
 
+    /// <summary>Write every cue (and the bloom's dot scale) as 16-bit WAV files into <paramref name="dir"/>.</summary>
+    public void Dump(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        foreach (var (cue, wav) in _cues)
+        {
+            wav.SaveToWav(Path.Combine(dir, cue + ".wav"));
+        }
+        for (var i = 0; i < DotNotes; i++)
+        {
+            _dots[i].SaveToWav(Path.Combine(dir, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Dot{i:00}.wav")));
+        }
+        GD.Print("SFX dumped " + (_cues.Count + DotNotes) + " cues to " + dir);
+    }
+
     public void Play(Cue cue, float volumeDb = 0f) => Start(_cues[cue], volumeDb, cue.ToString());
 
     /// <summary>The k-th spot of the bloom (0-based); the pitch climbs with k, so a full map sounds like a full map.</summary>

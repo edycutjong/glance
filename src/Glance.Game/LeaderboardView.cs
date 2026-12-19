@@ -26,6 +26,12 @@ public interface IBoardFeed
     string? JustInLine { get; }
     /// <summary>A booth problem the queue should see (store unavailable, a run not saved); null when all is well.</summary>
     string? Problem { get; }
+    /// <summary>What the live panel shows this frame (LiveMapQueue: idle, painting a run 10 s behind, or holding it).</summary>
+    LiveFrame LiveNow { get; }
+    /// <summary>The live run behind a <see cref="LiveFrame.RunId"/> (callsign, catches with run times).</summary>
+    GameView.LiveRun? LiveRunOf(string? id);
+    /// <summary>During a run's first 10 s: ms until its live map starts painting.</summary>
+    long LiveStartsInMs { get; }
 }
 
 /// <summary>
@@ -45,7 +51,7 @@ public partial class LeaderboardView : Node2D
     private const long HighlightMs = 9_000;
     /// <summary>After a save: the row lands, then the run's Field Map takes the right two-thirds as a card, then settles into the panel.</summary>
     private const long CardInMs = 1_200;
-    private const long CardOutMs = 12_000;
+    private const long CardOutMs = 6_800; // in, bloom, hold, back into the frame: all inside the live queue's 8 s hold
     private const long CardMoveMs = 650;
     /// <summary>How long a saved run stays "just in" before the panel invites the next player again.</summary>
     public const long JustInMs = 25_000;
@@ -141,9 +147,9 @@ public partial class LeaderboardView : Node2D
         var key = _feed.State switch
         {
             SessionState.Attract when _rows.Count == 0 && since > 600 => "board-empty",
-            SessionState.Playing when _feed.PlayMs > 30_000 => "board-playing",
+            SessionState.Playing when _feed.PlayMs > 40_000 && _feed.LiveNow.Mode == LiveMode.Painting => "board-live",
             SessionState.Result when _feed.LastRecordedId is not null && since is > 1_300 and < 3_000 => "board-landing",
-            SessionState.Result when _feed.LastRecordedId is not null && since is > 6_000 and < 9_000 => "board-card",
+            SessionState.Result or SessionState.Attract when _feed.LiveNow.Mode == LiveMode.Holding && Now() - _feed.JustInAtMs is > 3_000 and < 5_000 => "board-card",
             SessionState.Attract when _rows.Count > 0 && Now() - _feed.JustInAtMs > JustInMs + 1_000 => "board-room",
             SessionState.Result or SessionState.Attract when _feed.LastRecordedId is not null && since > 14_000 => "board-settled",
             _ => null,
@@ -206,8 +212,14 @@ public partial class LeaderboardView : Node2D
         _beat = beat;
     }
 
+    private int _prewarmStep;
+
     public override void _Draw()
     {
+        if (_prewarmStep >= 0 && !Tokens.Prewarm(this, _prewarmStep++))
+        {
+            _prewarmStep = -1; // the board window has its own scale, so its glyph cache warms separately
+        }
         if (_feed is null)
         {
             return;
@@ -362,7 +374,18 @@ public partial class LeaderboardView : Node2D
 
         var state = _feed.State;
         var justIn = _feed.JustIn;
-        if (state is SessionState.Countdown or SessionState.Playing)
+        var live = _feed.LiveNow;
+        var liveRun = _feed.LiveRunOf(live.RunId);
+        var playing = state is SessionState.Countdown or SessionState.Playing;
+        if (live.Mode == LiveMode.Painting && liveRun is not null)
+        {
+            DrawLive(w, now, live, liveRun, reduced);
+        }
+        else if (justIn is not null && now - _feed.JustInAtMs < JustInMs && (live.Mode == LiveMode.Holding || !playing))
+        {
+            DrawJustIn(w, now, justIn, reduced);
+        }
+        else if (playing)
         {
             // who is at the other screen right now (no live score: the map stays a surprise until the run ends)
             Text(_display, "NOW PLAYING", new Vector2(PanelLeft, 496), 44, Tokens.Muted, w, HorizontalAlignment.Left);
@@ -375,37 +398,11 @@ public partial class LeaderboardView : Node2D
             DrawRect(bar, Tokens.Rule);
             DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * frac, bar.Size.Y)), Tokens.Ink.WithAlpha(0.8f));
             Text(_data, string.Create(Inv, $"{Mathf.CeilToInt(left / 1000f)} s left"), new Vector2(PanelLeft, 664), 32, Tokens.Muted, w, HorizontalAlignment.Left);
-            Text(_body, "their Field Map appears here after the run", new Vector2(PanelLeft, 720), 28, Tokens.Muted, w - 24, HorizontalAlignment.Left);
+            var startsIn = _feed.LiveStartsInMs;
+            Text(_body, startsIn > 0
+                ? string.Create(Inv, $"live map starts in {Mathf.CeilToInt(startsIn / 1000f)} s, always 10 s behind")
+                : "live map: 10 s behind the run", new Vector2(PanelLeft, 720), 28, Tokens.Muted, w - 24, HorizontalAlignment.Left);
             DrawLegend(w);
-        }
-        else if (justIn is not null && now - _feed.JustInAtMs < JustInMs)
-        {
-            // the run just saved: its Field Map blooms again here, so the queue sees what that player missed
-            Text(_display, "JUST IN", new Vector2(PanelLeft, 496), 44, Tokens.After, w, HorizontalAlignment.Left);
-            var room = w - 24 - 176;
-            var who = _justInRank is { } rk ? _feed.Callsign + "  ·  " + rk : _feed.Callsign;
-            if (_body.GetStringSize(who, HorizontalAlignment.Left, -1, 30).X > room && _justInRank is { } rk2)
-            {
-                who = _feed.Callsign + "  ·  " + rk2[..rk2.IndexOf(' ', StringComparison.Ordinal)]; // long callsign: keep the rank, drop the total
-            }
-            Text(_body, who, new Vector2(PanelLeft + 176, 494), 30, Tokens.Ink, room, HorizontalAlignment.Right);
-            var area = PanelMapArea(w);
-            var age = now - _feed.JustInAtMs;
-            var t = reduced || age < CardInMs ? float.MaxValue : age - CardInMs;
-            if (reduced || age < CardInMs || age >= CardOutMs + CardMoveMs)
-            {
-                DrawRect(area, Tokens.Bg);
-                justIn.Draw(this, area, t, _data, 1f, showNumerals: false);
-                DrawRect(area, Tokens.Rule, false, 2f);
-            }
-            else
-            {
-                DrawRect(area, Tokens.Rule.WithAlpha(0.5f), false, 2f); // the card is out; it settles back into this frame
-            }
-            var named = justIn.Result.Finding.Kind == FindingKind.Named;
-            var lineAlpha = reduced ? 1f : Mathf.Clamp((t - justIn.BloomEndMs) / 400f, 0f, 1f);
-            Text(_body, _feed.JustInLine ?? "", new Vector2(PanelLeft, area.End.Y + 52), 32, (named ? Tokens.Alert : Tokens.Ink).WithAlpha(lineAlpha), w - 24, HorizontalAlignment.Left);
-            Text(_body, "amber = caught  ·  ring = missed", new Vector2(PanelLeft, area.End.Y + 96), 28, Tokens.Muted, w - 24, HorizontalAlignment.Left);
         }
         else
         {
@@ -429,6 +426,62 @@ public partial class LeaderboardView : Node2D
         }
     }
 
+    private void DrawJustIn(float w, long now, FieldMapPainter justIn, bool reduced)
+    {
+        // the run just saved: its Field Map blooms again here, so the queue sees what that player missed
+        Text(_display, "JUST IN", new Vector2(PanelLeft, 496), 44, Tokens.After, w, HorizontalAlignment.Left);
+        var room = w - 24 - 176;
+        var who = _justInRank is { } rk ? _feed.Callsign + "  ·  " + rk : _feed.Callsign;
+        if (_body.GetStringSize(who, HorizontalAlignment.Left, -1, 30).X > room && _justInRank is { } rk2)
+        {
+            who = _feed.Callsign + "  ·  " + rk2[..rk2.IndexOf(' ', StringComparison.Ordinal)]; // long callsign: keep the rank, drop the total
+        }
+        Text(_body, who, new Vector2(PanelLeft + 176, 494), 30, Tokens.Ink, room, HorizontalAlignment.Right);
+        var area = PanelMapArea(w);
+        var age = now - _feed.JustInAtMs;
+        var t = reduced || age < CardInMs ? float.MaxValue : age - CardInMs;
+        if (reduced || age < CardInMs || age >= CardOutMs + CardMoveMs)
+        {
+            DrawRect(area, Tokens.Bg);
+            justIn.Draw(this, area, t, _data, 1f, showNumerals: false);
+            DrawRect(area, Tokens.Rule, false, 2f);
+        }
+        else
+        {
+            DrawRect(area, Tokens.Rule.WithAlpha(0.5f), false, 2f); // the card is out; it settles back into this frame
+        }
+        var named = justIn.Result.Finding.Kind == FindingKind.Named;
+        var lineAlpha = reduced ? 1f : Mathf.Clamp((t - justIn.BloomEndMs) / 400f, 0f, 1f);
+        Text(_body, _feed.JustInLine ?? "", new Vector2(PanelLeft, area.End.Y + 52), 32, (named ? Tokens.Alert : Tokens.Ink).WithAlpha(lineAlpha), w - 24, HorizontalAlignment.Left);
+        Text(_body, "amber = caught  ·  ring = missed", new Vector2(PanelLeft, area.End.Y + 96), 28, Tokens.Muted, w - 24, HorizontalAlignment.Left);
+        }
+
+    /// <summary>
+    /// The live panel: the current run's Field Map painting itself exactly 10 s behind the run (LiveMapQueue), so the
+    /// queue watches the spots light up but the player can never use it as feedback. Amber = caught by that moment of
+    /// the run; misses resolve only when the map completes and holds (JUST IN).
+    /// </summary>
+    private void DrawLive(float w, long now, LiveFrame live, GameView.LiveRun run, bool reduced)
+    {
+        Text(_display, "LIVE", new Vector2(PanelLeft, 496), 44, Tokens.Ink, w, HorizontalAlignment.Left);
+        var blink = reduced ? 1f : 0.45f + (0.55f * Mathf.Abs(Mathf.Sin(now / 420f)));
+        var tag = _display.GetStringSize("LIVE", HorizontalAlignment.Left, -1, 44).X;
+        DrawCircle(new Vector2(PanelLeft + tag + 20, 480), 9f, Tokens.Ink.WithAlpha(blink)); // ink, not red: red ink is reserved for findings
+        Text(_data, "10 S BEHIND", new Vector2(PanelLeft + tag + 40, 492), 24, Tokens.Muted, 260, HorizontalAlignment.Left);
+        Text(_body, run.Callsign, new Vector2(PanelLeft + 176, 494), 30, Tokens.Ink, w - 24 - 176, HorizontalAlignment.Right);
+        var area = PanelMapArea(w);
+        DrawRect(area, Tokens.Bg);
+        var caught = FieldMapPainter.DrawLive(this, area, run.Catches, live.CursorMs, reduced);
+        DrawRect(area, Tokens.Rule, false, 2f);
+        var frac = Mathf.Clamp(live.CursorMs / (float)Constants.RunLengthMs, 0f, 1f);
+        var bar = new Rect2(PanelLeft, area.End.Y + 18, w - 24, 8);
+        DrawRect(bar, Tokens.Rule);
+        DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * frac, bar.Size.Y)), Tokens.Ink.WithAlpha(0.8f));
+        var secs = (int)(live.CursorMs / 1000);
+        Text(_data, string.Create(Inv, $"0:{secs:00} of 1:00  ·  {caught} caught"), new Vector2(PanelLeft, area.End.Y + 64), 30, Tokens.Ink, w - 24, HorizontalAlignment.Left);
+        Text(_body, "painted 10 s late, so it can't help the player", new Vector2(PanelLeft, area.End.Y + 104), 26, Tokens.Muted, w - 24, HorizontalAlignment.Left);
+    }
+
     private static Rect2 PanelMapArea(float w) => new(PanelLeft, 520, w - 24, (w - 24) * 9f / 16f);
 
     /// <summary>
@@ -440,7 +493,7 @@ public partial class LeaderboardView : Node2D
     {
         var justIn = _feed.JustIn;
         var state = _feed.State;
-        if (reduced || justIn is null || state is SessionState.Countdown or SessionState.Playing)
+        if (reduced || justIn is null || _feed.LiveNow.Mode == LiveMode.Painting || (_feed.LiveNow.Mode == LiveMode.Idle && state is SessionState.Countdown or SessionState.Playing))
         {
             return;
         }

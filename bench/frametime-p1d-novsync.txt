@@ -1,0 +1,10 @@
+# vsync DISABLED (--disable-vsync): frame interval = real cost, so work_* is the frame budget number (soak.md M6: p95 <= 12 ms, p99 <= 20 ms)
+# GLANCE frame-time probe — 2026-12-19T14:19Z, commit fe95ec2, Apple M1 Max, macOS 27.2.1, 4.8.stable.mono.official.6b1d9928d
+# real time, windowed play 1920x1080 + leaderboard window, bot 'median' x 1 sessions; work = process + render-setup CPU + viewport CPU render (ms); gpu = measured viewport GPU time
+BOARD mode=second-window screen=1 of 2 native_id=1 embedded=False unfocusable=True
+LOOP PASS sessions=1 mismatches=0 back_in_attract=true live_run=False
+FRAMES n=13657 refresh_hz=60 work_p50=6.27 work_p95=8.37 work_p99=13.60 work_max=96.91 over_100ms=0 missed_vsync=3
+state=Attract n=149 work_p50=6.30 work_p95=8.22 work_p99=12.21 work_max=13.88
+state=Countdown n=737 work_p50=4.07 work_p95=7.44 work_p99=8.19 work_max=22.31
+state=Playing n=10773 work_p50=6.15 work_p95=8.00 work_p99=11.83 work_max=30.16
+state=Result n=1998 work_p50=7.17 work_p95=13.46 work_p99=14.20 work_max=96.91

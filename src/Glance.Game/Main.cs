@@ -29,6 +29,8 @@ public partial class Main : Node2D
     private ulong _demoSeed = 20261226;
     private int _sessions = 1;
     private string? _captureDir;
+    private string? _frameCsv;
+    private string? _dumpSfx;
     private string? _dataDir;
     private bool _booth;
     private bool _windowed;
@@ -88,6 +90,12 @@ public partial class Main : Node2D
                 case "--selftest-keys" when i + 1 < args.Length:
                     _keyTestDir = args[++i];
                     break;
+                case "--frametimes" when i + 1 < args.Length:
+                    _frameCsv = args[++i];
+                    break;
+                case "--dump-sfx" when i + 1 < args.Length:
+                    _dumpSfx = args[++i];
+                    break;
                 case "--frames" when i + 1 < args.Length:
                     _targetFrames = int.Parse(args[++i], CultureInfo.InvariantCulture);
                     break;
@@ -99,6 +107,15 @@ public partial class Main : Node2D
             _booth = true; // an exported build double-clicked by a tester or a booth operator starts as the kiosk
         }
         GD.Print($"GLANCE mode={_mode} headless={DisplayServer.GetName() == "headless"} display={DisplayServer.GetName()}");
+        if (_dumpSfx is not null)
+        {
+            // write every procedural cue as a WAV (for level checks and listening), then quit
+            var sfx = new Sfx { Name = "Sfx" };
+            AddChild(sfx);
+            sfx.Dump(_dumpSfx);
+            GetTree().Quit(0);
+            return;
+        }
         if (_mode == Mode.SpikeWindows)
         {
             OpenSecondWindow();
@@ -125,6 +142,18 @@ public partial class Main : Node2D
             }
             AddChild(game);
             MountBoard(game);
+            if (_frameCsv is not null)
+            {
+                var probe = new FrameProbe(_frameCsv) { Name = "FrameProbe", StateOf = () => game.State.ToString() };
+                AddChild(probe);
+                Callable.From(() =>
+                {
+                    foreach (var w in GetTree().Root.FindChildren("*", "Window", true, false).OfType<Window>())
+                    {
+                        probe.Watch(w);
+                    }
+                }).CallDeferred();
+            }
         }
 
         _wall.Start();

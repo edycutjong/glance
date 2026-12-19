@@ -77,6 +77,37 @@ public partial class GameView : Node2D, IBoardFeed
     private bool _hoverName;
     private long _pressAtMs = -1_000_000;
 
+    // ---------------- monitor 2: the live map, 10 s behind the run (LiveMapQueue, Junie J4) ----------------
+    /// <summary>One run as monitor 2 sees it: who, what was caught when (run time), and its finished map for the hold.</summary>
+    public sealed class LiveRun(string callsign, Run source)
+    {
+        public string Callsign { get; set; } = callsign;
+        public Run? Source { get; set; } = source;
+        public List<(int TimeMs, int Location)> Catches { get; } = [];
+        public int ClicksSeen { get; set; }
+        public FieldMapPainter? Painter { get; set; }
+        public string? Line { get; set; }
+        public bool Ranked { get; set; }
+    }
+
+    private readonly LiveMapQueue _live = new();
+    private readonly Dictionary<string, LiveRun> _liveRuns = new(StringComparer.Ordinal);
+    private readonly Queue<string> _liveOrder = new();
+    private string? _liveCurrent;
+    private string? _liveHoldId;
+    private int _liveSeq;
+    private long _livePlayStartMs;
+
+    /// <summary>What monitor 2 shows this frame (Idle, Painting run X at cursor t, or Holding X's finished map).</summary>
+    public LiveFrame LiveNow { get; private set; }
+
+    public LiveRun? LiveRunOf(string? id) => id is not null && _liveRuns.TryGetValue(id, out var r) ? r : null;
+
+    /// <summary>During the first 10 s of a run: ms until monitor 2 starts painting it (0 once painting or idle).</summary>
+    public long LiveStartsInMs => _liveCurrent is not null && _session.State == SessionState.Playing && LiveNow.RunId != _liveCurrent
+        ? Math.Max(0, _livePlayStartMs + LiveMapQueue.DelayMs - NowMs())
+        : 0;
+
     /// <summary>Cues played this process (null when headless: no audio device, no sound).</summary>
     public IReadOnlyDictionary<string, int>? SoundLog => _sfx?.Played;
     private double _simNowMs;
@@ -233,7 +264,15 @@ public partial class GameView : Node2D, IBoardFeed
         _exampleGhost = new FieldMapPainter(Scorer.Score(BotPlayer.Demo(ExampleSeed, BotProfile.BlindLowerRight, _refreshHz)));
         _session.StateChanged += OnStateChanged;
         _session.RunFinished += OnRunFinished;
-        _session.RunAborted += () => GD.Print($"RUN ABORTED idle t={NowMs()}");
+        _session.RunAborted += () =>
+        {
+            GD.Print($"RUN ABORTED idle t={NowMs()}");
+            if (_liveCurrent is not null)
+            {
+                _live.RunEnded(_liveCurrent, NowMs(), completed: false);
+                _liveCurrent = null;
+            }
+        };
         GD.Print(string.Create(Inv, $"GLANCE game refresh_hz={_refreshHz} sim={_sim} bot={_botProfile?.Slug() ?? "none"}"));
     }
 
@@ -289,6 +328,7 @@ public partial class GameView : Node2D, IBoardFeed
         if (!force)
         {
             Log("DAY rollover " + today.ToString("yyyy-MM-dd", Inv));
+            LiveReset();
             _justIn = null; // yesterday's run must not sit under "0 runs today"
             _justInLine = null;
             RefreshBoard();
@@ -368,8 +408,15 @@ public partial class GameView : Node2D, IBoardFeed
         {
             FeedRingTicks(now, InsideRing());
         }
+        var before = _session.State;
+        var swu = System.Diagnostics.Stopwatch.StartNew();
         _session.Update(now);
+        if (before == SessionState.Playing && _session.State == SessionState.Result)
+        {
+            GD.Print(string.Create(Inv, $"RESULT_FRAME update_ms={swu.Elapsed.TotalMilliseconds:0.0}"));
+        }
         Sound(now);
+        UpdateLive(now);
         var wall = (long)Time.GetTicksMsec();
         if (_session.State == SessionState.Attract && wall - _lastDayCheckMs > 5_000)
         {
@@ -553,6 +600,7 @@ public partial class GameView : Node2D, IBoardFeed
             _lastRunId = null;
             _lastShownRunId = null;
             _sittingRunIds.Clear();
+            LiveReset();
             _justIn = null;
             _rankLine = "day archived";
             NewDeckIfNewDay(force: true);
@@ -645,7 +693,7 @@ public partial class GameView : Node2D, IBoardFeed
                 if (digit != _countDigit && digit is >= 1 and <= 3)
                 {
                     _countDigit = digit;
-                    _sfx.Play(Sfx.Cue.Count);
+                    _sfx.Play(Sfx.Cue.Count, -4f);
                 }
                 break;
             case SessionState.Playing when _session.Run is { } run:
@@ -692,6 +740,62 @@ public partial class GameView : Node2D, IBoardFeed
         }
     }
 
+    private void UpdateLive(long now)
+    {
+        if (LiveRunOf(_liveCurrent) is { Source: { } run } lr)
+        {
+            SyncCatches(lr, run);
+        }
+        var f = _live.At(now);
+        LiveNow = f;
+        if (f.Started)
+        {
+            GD.Print(string.Create(Inv, $"LIVE paint_started run={f.RunId} skip_ms={f.SkipMs} t={now}"));
+        }
+        if (f.Mode == LiveMode.Holding && f.RunId != _liveHoldId)
+        {
+            // the map on monitor 2 has caught up with the end of the run: it resolves into the finished printout
+            // (misses, finding) and holds; ranked runs only (monitor 2 never shows a stamp)
+            _liveHoldId = f.RunId;
+            if (LiveRunOf(f.RunId) is { Ranked: true, Painter: { } p } h)
+            {
+                _justIn = p;
+                _justInAtMs = (long)Time.GetTicksMsec();
+                _justInLine = h.Line;
+            }
+            GD.Print(string.Create(Inv, $"LIVE hold run={f.RunId} t={now}"));
+        }
+    }
+
+    private static void SyncCatches(LiveRun lr, Run run)
+    {
+        for (; lr.ClicksSeen < run.Clicks.Count; lr.ClicksSeen++)
+        {
+            var c = run.Clicks[lr.ClicksSeen];
+            if (c.Outcome == ClickOutcome.Hit)
+            {
+                lr.Catches.Add((c.TimeMs, run.Schedule.Slots[c.SlotIndex].Location));
+            }
+        }
+    }
+
+    private void LiveReset()
+    {
+        _live.Reset();
+        _liveRuns.Clear();
+        _liveOrder.Clear();
+        _liveCurrent = null;
+        _liveHoldId = null;
+        LiveNow = default;
+    }
+
+    private static string FindingLine(RunResult result) => result.Finding.Kind switch
+    {
+        FindingKind.Named => string.Create(Inv, $"least noticed: {Geometry.CornerName(result.Finding.Corner!.Value)}, {result.Finding.Corners[(int)result.Finding.Corner.Value].Hits} of 8"),
+        FindingKind.EvenField => "even field: no corner stood out",
+        _ => "too few flares caught to compare corners",
+    };
+
     private bool RerollOffered => !_rerollUsed && _store is not null && _lastRunId is not null;
 
     private void OnStateChanged(SessionState from, SessionState to)
@@ -700,8 +804,17 @@ public partial class GameView : Node2D, IBoardFeed
         switch (to)
         {
             case SessionState.Playing:
-                _sfx?.Play(Sfx.Cue.Go);
+                _sfx?.Play(Sfx.Cue.Go, -3f);
                 _ringLossesHeard = 0;
+                _liveCurrent = string.Create(Inv, $"live-{++_liveSeq}");
+                _liveRuns[_liveCurrent] = new LiveRun(_callsign, _session.Run!);
+                _liveOrder.Enqueue(_liveCurrent);
+                while (_liveOrder.Count > 6)
+                {
+                    _liveRuns.Remove(_liveOrder.Dequeue()); // long gone from monitor 2
+                }
+                _livePlayStartMs = NowMs();
+                _live.RunStarted(_liveCurrent, _livePlayStartMs);
                 break;
             case SessionState.Countdown:
                 if (_lastShownRunId is not null)
@@ -718,7 +831,7 @@ public partial class GameView : Node2D, IBoardFeed
                     _sittingRunIds.Clear();
                     _rerollUsed = false; // one reroll per player (sitting), not per run
                 }
-                _justIn = null;
+                // (the previous run's JUST IN card is NOT cut here: monitor 2 holds it, then the live queue moves on)
                 _deltaLine = null;
                 _ringTicksFed = 0;
                 _countDigit = 0;
@@ -737,7 +850,7 @@ public partial class GameView : Node2D, IBoardFeed
                 _sfx?.Play(Sfx.Cue.RunEnd, -2f);
                 if (!_reducedMotion)
                 {
-                    _sfx?.Play(Sfx.Cue.Print, -3f);
+                    _sfx?.Play(Sfx.Cue.Print, 3f);
                 }
                 _bloomDots = 0;
                 _bloomFinal = false;
@@ -785,11 +898,27 @@ public partial class GameView : Node2D, IBoardFeed
     private void OnRunFinished(RunResult result)
     {
         _resultAtMs = NowMs();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         _painter = new FieldMapPainter(result);
+        var painterMs = sw.Elapsed.TotalMilliseconds;
         var previous = _session.PreviousInSitting;
         _deltaLine = previous is null ? null : SittingDelta.Line(previous, result);
         _rankLine = result.Ranked ? "not saved" : "not ranked: score withheld";
         RecordRun(result);
+        var recordMs = sw.Elapsed.TotalMilliseconds - painterMs;
+        if (LiveRunOf(_liveCurrent) is { } lr)
+        {
+            if (lr.Source is { } src)
+            {
+                SyncCatches(lr, src);
+            }
+            lr.Source = null;
+            lr.Painter = _painter;
+            lr.Line = FindingLine(result);
+            lr.Ranked = result.Ranked && _problem is null && _store is not null;
+            _live.RunEnded(_liveCurrent!, NowMs(), completed: true);
+        }
+        GD.Print(string.Create(Inv, $"RESULT_COST painter_ms={painterMs:0.0} record_ms={recordMs:0.0} total_ms={sw.Elapsed.TotalMilliseconds:0.0}"));
         GD.Print(DemoSummary.Line(result));
         if (_botRun is not null)
         {
@@ -821,18 +950,6 @@ public partial class GameView : Node2D, IBoardFeed
             _lastRunId = id;
             _sittingRunIds.Add(id);
             _problem = null;
-            if (result.Ranked)
-            {
-                // monitor 2 replays this run's Field Map bloom in its panel ("just in"); stamped runs never reach it
-                _justIn = new FieldMapPainter(result);
-                _justInAtMs = (long)Time.GetTicksMsec();
-                _justInLine = result.Finding.Kind switch
-                {
-                    FindingKind.Named => string.Create(Inv, $"least noticed: {Geometry.CornerName(result.Finding.Corner!.Value)}, {result.Finding.Corners[(int)result.Finding.Corner.Value].Hits} of 8"),
-                    FindingKind.EvenField => "even field: no corner stood out",
-                    _ => "too few flares caught to compare corners",
-                };
-            }
             if (result.Ranked && _store.RankOf(id) is { } rank)
             {
                 _rankLine = string.Create(Inv, $"#{rank.Rank} of {rank.Total} today");
@@ -890,6 +1007,10 @@ public partial class GameView : Node2D, IBoardFeed
             return;
         }
         _rerollUsed = true;
+        foreach (var lr in _liveRuns.Values.Where(l => l.Callsign == _callsign))
+        {
+            lr.Callsign = next; // monitor 2 shows the new name on this sitting's live and held maps too
+        }
         _callsign = next;
         Log(string.Create(Inv, $"REROLL {next} runs={renamed}"));
         RefreshBoard();
@@ -986,8 +1107,14 @@ public partial class GameView : Node2D, IBoardFeed
     }
 
     // ---------------- drawing ----------------
+    private int _prewarmStep;
+
     public override void _Draw()
     {
+        if (_prewarmStep >= 0 && !Tokens.Prewarm(this, _prewarmStep++))
+        {
+            _prewarmStep = -1;
+        }
         var now = NowMs();
         switch (_session.State)
         {
