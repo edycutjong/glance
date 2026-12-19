@@ -72,8 +72,10 @@ public sealed record RunResult(
 {
     public bool Ranked => Stamp == Stamp.None;
 
+    private static readonly string[] RingNames = ["inner", "middle", "outer"];
+
     /// <summary>Descriptive read-out by distance from the centre: "inner 11 of 12 · middle 9 of 11 · outer 6 of 9".</summary>
-    public string EccentricityLine() => string.Join(" · ", new[] { "inner", "middle", "outer" }
+    public string EccentricityLine() => string.Join(" · ", RingNames
         .Select((name, i) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} {Eccentricity[i].Hits} of {Eccentricity[i].Shown}")));
 
     /// <summary>Spots with a numeral (caught at least once).</summary>
