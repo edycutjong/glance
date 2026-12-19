@@ -34,7 +34,26 @@ $LAUNCH
 CMD
 chmod +x dist/playtest/GLANCE-playtest.command
 if [[ $EXPORT -eq 0 ]]; then
-  (cd dist/playtest && rm -f GLANCE-playtest-macos.zip && zip -qry GLANCE-playtest-macos.zip "$(basename "$APP")" GLANCE-playtest.command)
+  # the zip carries its OWN launcher with no path on this Mac and no dependency on the repo: it lives next to the app,
+  # lifts the download quarantine, and relaunches after a crash (exit code 0 = Ctrl+Shift+Q = stop), like booth-run.sh
+  HAND="$(mktemp -d)"
+  cp -R "$APP" "$HAND/"
+  cat >"$HAND/GLANCE-playtest.command" <<'HCMD'
+#!/usr/bin/env bash
+# GLANCE playtest launcher (portable). Double-click it from the folder that holds GLANCE.app.
+# Quit: Ctrl+Shift+Q.  Operator keys: F1 (or Ctrl+Shift+1) help.  Scores: ~/GLANCE-playtest
+cd "$(dirname "$0")" || exit 1
+xattr -dr com.apple.quarantine GLANCE.app 2>/dev/null
+mkdir -p "$HOME/GLANCE-playtest"
+while true; do
+  GLANCE.app/Contents/MacOS/GLANCE -- --booth --single --data-dir "$HOME/GLANCE-playtest" >>"$HOME/GLANCE-playtest/log.txt" 2>&1
+  [[ $? -eq 0 ]] && break
+  sleep 1
+done
+HCMD
+  chmod +x "$HAND/GLANCE-playtest.command"
+  (cd "$HAND" && rm -f "$ROOT/dist/playtest/GLANCE-playtest-macos.zip" && zip -qry "$ROOT/dist/playtest/GLANCE-playtest-macos.zip" "$(basename "$APP")" GLANCE-playtest.command)
+  rm -rf "$HAND"
   echo "playtest: handout zip $ROOT/dist/playtest/GLANCE-playtest-macos.zip (the app alone also starts in kiosk mode)"
 fi
 cat >dist/playtest/GLANCE-report.command <<CMD
