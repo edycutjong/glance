@@ -243,6 +243,41 @@ public sealed class LeaderboardStoreTests : IDisposable
     }
 
     [Fact]
+    public void Callsign_reroll_changes_the_name_everywhere_survives_restart_and_retires_the_old_name()
+    {
+        var store = Open();
+        var (id, _) = Record(store, "ZESTY-MESA", 400);
+        Record(store, "POLAR-COMET", 300);
+
+        store.RerollCallsign(id, "DUSKY-FJORD");
+
+        Assert.Equal("DUSKY-FJORD", store.TopToday().First(r => r.Entry.Id == id).Entry.Callsign);
+        Assert.Equal("DUSKY-FJORD", store.TodayEntries().Single(e => e.Id == id).Callsign);
+        Assert.Contains("ZESTY-MESA", store.UsedCallsigns);   // never handed to someone else today
+        Assert.Contains("DUSKY-FJORD", store.UsedCallsigns);
+
+        var reopened = Open();
+        Assert.Equal("DUSKY-FJORD", reopened.TodayEntries().Single(e => e.Id == id).Callsign);
+        Assert.Contains("ZESTY-MESA", reopened.UsedCallsigns);
+        Assert.Equal(2, reopened.TodayCount);
+        var csv = Board.Csv(reopened.TodayEntries(), reopened.TopToday(int.MaxValue));
+        Assert.Contains("DUSKY-FJORD", csv, StringComparison.Ordinal);
+        Assert.DoesNotContain("ZESTY-MESA", csv, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Callsign_reroll_of_an_unknown_run_or_blank_name_is_rejected_and_writes_nothing()
+    {
+        var store = Open();
+        var (id, _) = Record(store, "ZESTY-MESA", 400);
+        Assert.Throws<ArgumentException>(() => store.RerollCallsign("no-such-run", "DUSKY-FJORD"));
+        Assert.Throws<ArgumentException>(() => store.RerollCallsign(id, " "));
+        Assert.Equal("ZESTY-MESA", store.TodayEntries().Single().Callsign);
+        var reopened = Open();
+        Assert.Equal("ZESTY-MESA", reopened.TodayEntries().Single().Callsign);
+    }
+
+    [Fact]
     public void Crossing_midnight_resets_today_and_reopening_does_not_restore_yesterday()
     {
         var store = Open();

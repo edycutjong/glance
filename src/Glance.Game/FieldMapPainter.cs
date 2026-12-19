@@ -249,8 +249,8 @@ public sealed class FieldMapPainter
             // the legend: what a spot and its number mean, so nobody reads "83" as a reaction time
             var la = alpha * Mathf.Clamp((tMs - BloomEndMs + 150) / 350f, 0f, 1f);
             const int ls = 20;
-            const string l1 = "caught  ·  number = briefest flare caught (ms)";
-            const string l2 = "missed  ·  ring label = flares caught/shown";
+            const string l1 = "caught spot  ·  number = briefest flare caught (ms)";
+            const string l2 = "missed spot  ·  ring label = flares caught/shown";
             var lw = Mathf.Max(font.GetStringSize(l1, HorizontalAlignment.Left, -1, ls).X, font.GetStringSize(l2, HorizontalAlignment.Left, -1, ls).X);
             var x0 = area.End.X - 16 - 26 - lw;
             var y0 = area.Position.Y + 40;

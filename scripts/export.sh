@@ -2,6 +2,8 @@
 # Release exports (unsigned) from src/Glance.Game/export_presets.cfg into dist/. Needs the Godot .NET export templates
 # for the installed engine version (Godot > Editor > Manage Export Templates); without them it stops and says so.
 # Then it lists what the macOS export carries (is the .NET runtime inside the app?) so nobody has to assume it.
+# NOTE: Godot's .NET exporter needs src/Glance.Game/Glance.Game.sln next to project.godot (it lists Glance.Game + Glance.Core);
+# without it the export 'completes with warnings' but the C# assemblies are NOT packed. Check with scripts/verify_export.sh.
 # Usage: scripts/export.sh [macOS|Windows|Linux ...]     (default: macOS)
 set -euo pipefail
 cd "$(dirname "$0")/.."

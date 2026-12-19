@@ -171,9 +171,16 @@ public partial class GameView : Node2D, IBoardFeed
             case 8:
                 var archived = Directory.GetFiles(Path.Combine(_store!.DataDirectory, "archive"), "day-*.jsonl").Length;
                 Check("F3_twice_archives", _store.TodayCount == 0 && archived >= 1 && _store.TopToday().Count == 0);
+                _f2Before = _inlineWanted;
                 Press(Key.F2);
                 break;
             case 9:
+                // single-screen board (InlineBoard set): F2 flips it; board on a second screen or headless: F2 only toasts
+                Check(InlineBoard is null ? "F2_second_screen_noop" : "F2_toggles_board", InlineBoard is null ? _inlineWanted == _f2Before : _inlineWanted != _f2Before);
+                if (InlineBoard is not null) { Press(Key.F2); } // restore
+                _keyStep++;
+                goto case 10;
+            case 10:
                 GD.Print(string.Create(Inv, $"KEYS {(_keyFails == 0 ? "PASS" : "FAIL")} {string.Join(' ', _keyResults)} csv_before={csvBefore}"));
                 if (_keyFails > 0)
                 {
@@ -194,6 +201,7 @@ public partial class GameView : Node2D, IBoardFeed
     }
 
     private int _keyCount;
+    private bool _f2Before;
 
     /// <summary>Where the leaderboard lives (default user://glance/; bots and checks pass their own).</summary>
     public void UseDataDir(string dir) => _dataDir = dir;
