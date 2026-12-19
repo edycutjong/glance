@@ -1,0 +1,42 @@
+# Godot
+.godot/
+.import/
+export_presets.cfg.bak
+*.translation
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.trx
+# exports / release artifacts
+dist/
+exports/
+*.zip
+*.tar.gz
+*.dmg
+# OS / editors (Rider .idea is committed only after a scrub, by the human)
+.DS_Store
+Thumbs.db
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# data never enters the repo (GRID licence boundary + soak outputs stay local)
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+*.db
+glance-derived/
+# kitchen never enters the repo
+CLAUDE.md
+AGENTS.md
+.claude/
+specs/
+node_modules/

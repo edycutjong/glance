@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <!-- needed for IDE0005 on build; missing XML docs are not an error -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Authors>Edy Cu Tjong</Authors>
+    <Product>GLANCE</Product>
+    <Copyright>Copyright (c) 2026 Edy Cu Tjong (MIT)</Copyright>
+  </PropertyGroup>
+</Project>
