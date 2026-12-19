@@ -14,7 +14,7 @@ Made for the Cloud9 x JetBrains hackathon, Category 3 (Event Mini Game).
 - **One loop, start to finish:** attract screen → 3-2-1 → 60 s run → Field Map result → reset to attract. One input (the mouse), no tutorial.
 - **The Field Map:** where your catches and misses were, the corner you noticed least (only named when the counts back it up; otherwise an honest "even field"), your edge speed in ms, a reliability panel.
 - **Offline second-screen leaderboard:** its own native window on monitor 2 (`--second-screen N`, or the first other screen), unfocusable so the mouse stays with the game; with one monitor, press **F2** to show it between runs. Same process, same files: no server, no network.
-- **Booth-proof, within limits:** each run's trace, log line and snapshot are written with fsync (file data only, not the folder entry) before the result screen is drawn; if a save fails, the result screen is meant to say "not saved" (that path is not exercised by an automated run). Tested against process kills, not power cuts. A second launch on the same score folder cannot take the folder lock: it still opens, says "leaderboard unavailable" and saves nothing (checked by hand with two processes, not by a test); a watchdog relaunches the game after a crash; today's board, daily archive and a CSV export are operator keys.
+- **Booth-proof, within limits:** each run's trace, log line and snapshot are written with fsync (file data only, not the folder entry) before the result screen is drawn; if a save fails, the result screen is meant to say "not saved" (that path is not exercised by an automated run). Tested against process kills, not power cuts. A second launch on the same score folder cannot take the folder lock: it still opens, says "leaderboard unavailable" and saves nothing (checked by hand with two processes, not by a test); a watchdog (`scripts/booth-run.sh`, macOS/Linux only; for an export run it with `GLANCE_BIN=/path/to/GLANCE`) relaunches the game after a crash; today's board, daily archive and a CSV export are operator keys.
 
 ## Judge quick start (about a minute)
 1. **Get it running:** build from source (below), or use the macOS / Windows / Linux exports from the GitHub release (published at submission; unsigned, see [Running an unsigned build](#running-an-unsigned-build)). The Windows build has never been run on real hardware: please tell us what you see.
@@ -51,7 +51,7 @@ The release binaries are **not signed or notarised**; your OS will warn.
 - **Linux:** `chmod +x GLANCE.x86_64`, keep the `.pck` and the `data_Glance.Game_linuxbsd_x86_64` folder beside it. The .NET runtime is bundled but needs **libicu** (installed on any normal desktop; a bare container needs `apt install libicu`, e.g. `libicu74` on Ubuntu 24.04), plus the usual X11/GL/ALSA libraries.
 
 ## Measured results
-Each line names the file that holds the output; the `bench/` proof files were produced at commit `573de8e`, and the code under `src/` and `scripts/` is identical at the commit that follows it. Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10, **with other jobs running on it** (see the soak file).
+Each line names the file that holds the output; the proof files carry the commit they were produced at (`573de8e` for the offline and persistence runs, `5684f79` for the export, second-screen, loop and test outputs); `src/` is identical across them (`git diff 573de8e HEAD -- src` is empty); the `verify_*` scripts were tightened afterwards. Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10, **with other jobs running on it** (see the soak file).
 
 | What | Result | Where |
 |---|---|---|
@@ -86,7 +86,7 @@ Verdicts: reset time, RSS, integrity, determinism, ranked integrity and error co
 - M6 under load and M12 from frames (above). The soak drives the game through its session API, so OS mouse input and display sleep are untested by it.
 
 ## JetBrains tools: what each did
-Junie CLI (JetBrains) was run non-interactively on five bounded tasks (numbered J1-J4 and J6; J5, a soak-summary task, was not run because nothing needed it). Each task was logged with what Junie got wrong (that write-up is prepared at packaging time and is not in this repository yet); each result is in the git history:
+Junie CLI (JetBrains) was run non-interactively on five bounded tasks (numbered J1-J4 and J6; J5, a soak-summary task, was not run because nothing needed it). Each task was logged with what Junie got wrong (the per-task log is in [`docs/JUNIE-LOG.md`](docs/JUNIE-LOG.md)); each result is in the git history:
 a leaderboard store (J1), scorer boundary/property tests (J2), crash-safety tests for the store (J3: three failing cases from two root causes, then fixed), the monitor-2 live-map queue (J4), and a read-only booth-reliability audit (J6: five of its findings were verified and fixed, e.g. replay events that were attached to the wrong run, so the replay-gap column was empty). Junie was wrong in places and needed corrections; those are recorded, not smoothed over. **No Rider or Air session is claimed in this README.** The rest of the code was written by an AI coding agent (Claude Code), which is not a JetBrains tool; commits carry the repository owner's name.
 
 ## Layout
