@@ -31,6 +31,12 @@ public interface ILeaderboardStore
     void AppendEvent(string runId, string type, long? tMs = null, object? value = null, long? skipMs = null);
     void ArchiveDay();
     string NewId();
+    /// <summary>All of today's entries in write order (callsign rerolls folded in), for the CSV export.</summary>
+    IReadOnlyList<LeaderboardEntry> TodayEntries();
+    /// <summary>The stored input trace of a run, or null when it is missing or unreadable.</summary>
+    RunTrace? LoadTrace(string id);
+    /// <summary>Records a one-time callsign reroll as a later fact (events.jsonl); the JSONL entry is never edited.</summary>
+    void RerollCallsign(string runId, string callsign);
 }
 
 /// <summary>
@@ -166,6 +172,45 @@ public sealed class LeaderboardStore : ILeaderboardStore
             AppendDurable(Path.Combine(_directory, "events.jsonl"), JsonSerializer.Serialize(fields) + "\n");
         }
     }
+
+    public IReadOnlyList<LeaderboardEntry> TodayEntries()
+    {
+        lock (_gate)
+        {
+            EnsureDay();
+            return _entries.Select(CopyEntry).ToArray();
+        }
+    }
+
+    public RunTrace? LoadTrace(string id)
+    {
+        if (!IsValidId(id)) { return null; }
+        var path = TracePath(id);
+        try
+        {
+            return File.Exists(path) ? RunTrace.FromJson(File.ReadAllText(path, StrictUtf8)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or DecoderFallbackException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    public void RerollCallsign(string runId, string callsign)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(callsign);
+        lock (_gate)
+        {
+            EnsureDay();
+            var index = _entries.FindIndex(e => string.Equals(e.Id, runId, StringComparison.Ordinal));
+            if (index < 0) { throw new ArgumentException("Unknown run id.", nameof(runId)); }
+            AppendEvent(runId, CallsignRerollEvent, value: callsign);
+            _entries[index] = _entries[index] with { Callsign = callsign };
+            WriteSnapshot();
+        }
+    }
+
+    public const string CallsignRerollEvent = "callsign_reroll";
 
     public void ArchiveDay()
     {
@@ -318,8 +363,40 @@ public sealed class LeaderboardStore : ILeaderboardStore
             File.Move(trace, target);
             orphans++;
         }
+        FoldCallsignRerolls();
         EnsureSnapshot();
         return new RecoveryReport(truncated, garbage, wrongVersion, duplicates, orphans, missing);
+    }
+
+    /// <summary>Readers fold later facts over entries: the last callsign_reroll per run wins; bad lines are skipped.</summary>
+    private void FoldCallsignRerolls()
+    {
+        var path = Path.Combine(_directory, "events.jsonl");
+        if (_entries.Count == 0 || !File.Exists(path)) { return; }
+        var byId = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < _entries.Count; i++) { byId[_entries[i].Id] = i; }
+        foreach (var line in File.ReadLines(path))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(line);
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Object &&
+                    root.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String &&
+                    type.GetString() == CallsignRerollEvent &&
+                    root.TryGetProperty("run_id", out var run) && run.ValueKind == JsonValueKind.String &&
+                    root.TryGetProperty("value", out var value) && value.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(value.GetString()) &&
+                    byId.TryGetValue(run.GetString()!, out var index))
+                {
+                    _entries[index] = _entries[index] with { Callsign = value.GetString()! };
+                }
+            }
+            catch (JsonException)
+            {
+                // a torn or garbage event line is skipped; events are later facts, never required
+            }
+        }
     }
 
     private HashSet<string> CollectHistoricalIds(HashSet<string> ids, string todayPath)
