@@ -26,6 +26,26 @@ public sealed record BoardRow(
     Corner? Corner,
     string CornerWord);
 
+/// <summary>
+/// The whole room's day, pooled: how many runs named each corner as least-noticed, and the pooled catch rate per corner
+/// (caught / shown over every run today). <see cref="Top"/> is set only when one corner was named strictly most often.
+/// </summary>
+public sealed record RoomTally(int Runs, int NamedRuns, IReadOnlyList<int> NamedPerCorner, IReadOnlyList<int> Caught, IReadOnlyList<int> Shown, Corner? Top)
+{
+    public int TopCount => Top is { } c ? NamedPerCorner[(int)c] : 0;
+
+    /// <summary>Pooled catch rate per corner (null where no flare was shown).</summary>
+    public IReadOnlyList<double?> CatchRate => [.. Enumerable.Range(0, 4).Select(q => Shown[q] > 0 ? Caught[q] / (double)Shown[q] : (double?)null)];
+
+    /// <summary>Pooled catch rate over the three other corners.</summary>
+    public double? RateElsewhere(Corner c)
+    {
+        var caught = Enumerable.Range(0, 4).Where(q => q != (int)c).Sum(q => Caught[q]);
+        var shown = Enumerable.Range(0, 4).Where(q => q != (int)c).Sum(q => Shown[q]);
+        return shown > 0 ? caught / (double)shown : null;
+    }
+}
+
 /// <summary>Pure helpers that turn stored entries into what monitor 2 shows and what the operator exports.</summary>
 public static class Board
 {
@@ -46,6 +66,33 @@ public static class Board
         GlyphKind.Even => "even",
         _ => "—",
     };
+
+    /// <summary>Pools every run of the day into the room's least-noticed corner (no new evidence rule: it only counts each
+    /// run's own finding, and sums the per-corner caught/shown counts already stored with it).</summary>
+    public static RoomTally Room(IEnumerable<LeaderboardEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        var named = new int[4];
+        var caught = new int[4];
+        var shown = new int[4];
+        var runs = 0;
+        foreach (var e in entries)
+        {
+            runs++;
+            if (GlyphOf(e) == GlyphKind.Named)
+            {
+                named[e.Corner!.Value]++;
+            }
+            for (var q = 0; q < 4; q++)
+            {
+                caught[q] += e.CornerCounts[q][0];
+                shown[q] += e.CornerCounts[q][1];
+            }
+        }
+        var max = named.Max();
+        Corner? top = max > 0 && named.Count(n => n == max) == 1 ? (Corner)Array.IndexOf(named, max) : null;
+        return new RoomTally(runs, named.Sum(), named, caught, shown, top);
+    }
 
     /// <summary>Competition ranks: a shared rank reads "=4" on every tied row.</summary>
     public static string RankLabel(int rank, bool shared) =>

@@ -23,6 +23,49 @@ public sealed class BoardTests : IDisposable
     }
 
     [Fact]
+    public void Room_pools_the_day_and_names_the_corner_named_most_often()
+    {
+        var store = Open();
+        var entries = new List<LeaderboardEntry>();
+        for (ulong seed = 1; seed <= 6; seed++)
+        {
+            entries.Add(Record(store, Play(BotProfile.BlindLowerRight, seed), "BLIND-" + seed));
+        }
+        entries.Add(Record(store, Play(BotProfile.Perfect, 99), "PERFECT"));
+        var room = Board.Room(store.TodayEntries());
+        Assert.Equal(7, room.Runs);
+        Assert.Equal(entries.Count(e => Board.GlyphOf(e) == GlyphKind.Named), room.NamedRuns);
+        Assert.Equal(room.NamedRuns, room.NamedPerCorner.Sum());
+        Assert.Equal(Corner.LowerRight, room.Top);
+        Assert.Equal(room.NamedPerCorner[(int)Corner.LowerRight], room.TopCount);
+        var lr = room.CatchRate[(int)Corner.LowerRight]!.Value;
+        Assert.All(new[] { Corner.LowerLeft, Corner.UpperLeft, Corner.UpperRight }, c => Assert.True(room.CatchRate[(int)c] > lr));
+        var caught = entries.Sum(e => e.CornerCounts[(int)Corner.LowerRight][0]);
+        var shown = entries.Sum(e => e.CornerCounts[(int)Corner.LowerRight][1]);
+        Assert.Equal(caught / (double)shown, lr, 9);
+        var others = entries.Sum(e => e.CornerCounts.Where((_, q) => q != (int)Corner.LowerRight).Sum(c => c[0]));
+        var othersShown = entries.Sum(e => e.CornerCounts.Where((_, q) => q != (int)Corner.LowerRight).Sum(c => c[1]));
+        Assert.Equal(others / (double)othersShown, room.RateElsewhere(Corner.LowerRight)!.Value, 9);
+    }
+
+    [Fact]
+    public void Room_has_no_top_corner_when_empty_or_tied()
+    {
+        var empty = Board.Room([]);
+        Assert.Equal(0, empty.Runs);
+        Assert.Null(empty.Top);
+        Assert.All(empty.CatchRate, r => Assert.Null(r));
+        var store = Open();
+        var a = Enumerable.Range(1, 30).Select(seed => Record(store, Play(BotProfile.BlindLowerRight, (ulong)seed), "A" + seed))
+            .First(e => Board.GlyphOf(e) == GlyphKind.Named);
+        var b = a with { Id = "b", Corner = ((a.Corner!.Value + 1) % 4) };
+        var tied = Board.Room([a, b]);
+        Assert.Equal(2, tied.NamedRuns);
+        Assert.Null(tied.Top);
+        Assert.Equal(0, tied.TopCount);
+    }
+
+    [Fact]
     public void Glyph_follows_the_evidence_rule_named_even_too_few()
     {
         var sawNamed = false;

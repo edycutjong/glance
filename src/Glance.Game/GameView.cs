@@ -272,6 +272,8 @@ public partial class GameView : Node2D, IBoardFeed
         if (!force)
         {
             Log("DAY rollover " + today.ToString("yyyy-MM-dd", Inv));
+            _justIn = null; // yesterday's run must not sit under "0 runs today"
+            _justInLine = null;
             RefreshBoard();
         }
     }
@@ -650,6 +652,11 @@ public partial class GameView : Node2D, IBoardFeed
                     {
                         _keyStep = 0; // the operator-key self-test runs next, then quits
                     }
+                    else if (_captureDir is not null && !_headless && _mismatches == 0)
+                    {
+                        // capture runs idle in attract long enough for JUST IN to expire, so the resting board is captured too
+                        GetTree().CreateTimer(LeaderboardView.JustInMs / 1000.0 + 4.0).Timeout += () => GetTree().Quit(0);
+                    }
                     else
                     {
                         GetTree().Quit(_mismatches == 0 ? 0 : 1);
@@ -765,6 +772,7 @@ public partial class GameView : Node2D, IBoardFeed
         if (renamed == 0)
         {
             Toast("could not change the name");
+            RefreshBoard(); // a rename can fail after the store already applied it in memory: show what the store holds
             return;
         }
         _rerollUsed = true;

@@ -48,8 +48,9 @@ public partial class LeaderboardView : Node2D
     private const long CardOutMs = 12_000;
     private const long CardMoveMs = 650;
     /// <summary>How long a saved run stays "just in" before the panel invites the next player again.</summary>
-    private const long JustInMs = 25_000;
+    public const long JustInMs = 25_000;
     private string? _justInRank;
+    private RoomTally? _room;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly Dictionary<string, RowAnim> _anim = new(StringComparer.Ordinal);
@@ -143,6 +144,7 @@ public partial class LeaderboardView : Node2D
             SessionState.Playing when _feed.PlayMs > 30_000 => "board-playing",
             SessionState.Result when _feed.LastRecordedId is not null && since is > 1_300 and < 3_000 => "board-landing",
             SessionState.Result when _feed.LastRecordedId is not null && since is > 6_000 and < 9_000 => "board-card",
+            SessionState.Attract when _rows.Count > 0 && Now() - _feed.JustInAtMs > JustInMs + 1_000 => "board-room",
             SessionState.Result or SessionState.Attract when _feed.LastRecordedId is not null && since > 14_000 => "board-settled",
             _ => null,
         };
@@ -162,6 +164,7 @@ public partial class LeaderboardView : Node2D
         _version = _feed.BoardVersion;
         var store = _feed.Store!;
         _rows = Board.Rows(store.TopToday(10));
+        _room = Board.Room(store.TodayEntries());
         _todayCount = store.TodayCount;
         var now = Now();
         var fresh = first ? null : _feed.LastRecordedId;
@@ -223,6 +226,7 @@ public partial class LeaderboardView : Node2D
         // the day's best map, faint, behind everything (a static ghost from the stored trace, not a replay)
         _feed.BestMap?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.17f, showNumerals: false, inset: false);
 
+        DrawRect(new Rect2(0, 0, 1920, 139), Tokens.Bg); // the ghost stays behind the table, never in the header band
         // header
         Text(_display, "GLANCE", new Vector2(TableLeft, 104), 88, Tokens.Ink, 400, HorizontalAlignment.Left);
         Text(_display, "TODAY'S FIELD", new Vector2(TableLeft + 336, 104), 48, Tokens.Muted, 500, HorizontalAlignment.Left);
@@ -267,10 +271,10 @@ public partial class LeaderboardView : Node2D
         for (var i = _rows.Count; i < 10; i++)
         {
             var y = RowY(i);
-            Text(_data, (i + 1).ToString(Inv), new Vector2(TableLeft, y + 50), 34, Tokens.Rule.Lightened(0.15f), 100, HorizontalAlignment.Left);
+            Text(_data, (i + 1).ToString(Inv), new Vector2(TableLeft, y + 50), 34, Tokens.Rule.Lightened(0.32f), 100, HorizontalAlignment.Left);
             if (_rows.Count > 0)
             {
-                Text(_data, "—", new Vector2(TableLeft + 120, y + 50), 34, Tokens.Rule.Lightened(0.15f), 200, HorizontalAlignment.Left);
+                Text(_data, "—", new Vector2(TableLeft + 120, y + 50), 34, Tokens.Rule.Lightened(0.32f), 200, HorizontalAlignment.Left);
             }
         }
         if (_rows.Count == 0)
@@ -333,7 +337,7 @@ public partial class LeaderboardView : Node2D
     private void DrawPanel(long now, bool reduced)
     {
         var w = PanelRight - PanelLeft;
-        DrawRect(new Rect2(PanelLeft - 24, 168, w + 24, 812), Tokens.Bg.WithAlpha(0.8f));
+        DrawRect(new Rect2(PanelLeft - 24, 168, w + 24, 812), Tokens.Bg);
         DrawRect(new Rect2(PanelLeft - 24, 168, w + 24, 812), Tokens.Rule, false, 2f);
 
         Text(_display, "BEAT THIS", new Vector2(PanelLeft, 222), 44, Tokens.Muted, w, HorizontalAlignment.Left);
@@ -387,8 +391,8 @@ public partial class LeaderboardView : Node2D
             Text(_body, who, new Vector2(PanelLeft + 176, 494), 30, Tokens.Ink, room, HorizontalAlignment.Right);
             var area = PanelMapArea(w);
             var age = now - _feed.JustInAtMs;
-            var t = reduced ? float.MaxValue : age - CardInMs;
-            if (reduced || age >= CardOutMs + CardMoveMs)
+            var t = reduced || age < CardInMs ? float.MaxValue : age - CardInMs;
+            if (reduced || age < CardInMs || age >= CardOutMs + CardMoveMs)
             {
                 DrawRect(area, Tokens.Bg);
                 justIn.Draw(this, area, t, _data, 1f, showNumerals: false);
@@ -413,11 +417,13 @@ public partial class LeaderboardView : Node2D
                 Text(_body, "Click when amber flashes.", new Vector2(PanelLeft, 610), 34, Tokens.Ink, w, HorizontalAlignment.Left);
                 var pulse = reduced ? 1f : 0.8f + (0.2f * Mathf.Sin(now / 310f));
                 Text(_display, "CLICK TO START", new Vector2(PanelLeft, 690), 52, Tokens.After.WithAlpha(pulse), w, HorizontalAlignment.Left);
+                DrawRoom(w, 724, compact: true);
             }
             else
             {
                 Text(_body, "Nobody. You're next:", new Vector2(PanelLeft, 566), 40, Tokens.Ink, w, HorizontalAlignment.Left);
                 Text(_body, "click the other screen to start.", new Vector2(PanelLeft, 614), 32, Tokens.Muted, w, HorizontalAlignment.Left);
+                DrawRoom(w, 652, compact: false);
             }
             DrawLegend(w);
         }
@@ -443,17 +449,17 @@ public partial class LeaderboardView : Node2D
         {
             return;
         }
-        var big = new Rect2(640, 214, 1216, 684);
+        var big = new Rect2(664, 214, 1168, 657); // 16:9; the plate lands on the panel's right margin and above the footer rule
         var small = PanelMapArea(PanelRight - PanelLeft);
         var inK = FieldMapPainter.Ease(Mathf.Clamp((age - CardInMs) / 450f, 0f, 1f));
         var outK = FieldMapPainter.Ease(Mathf.Clamp((age - CardOutMs) / (float)CardMoveMs, 0f, 1f));
         var mapArea = new Rect2(big.Position.Lerp(small.Position, outK), big.Size.Lerp(small.Size, outK));
-        mapArea.Position += new Vector2((1f - inK) * 80f, 0);
+        mapArea.Position += new Vector2(0, (1f - inK) * 20f); // rises into place; never past the panel's right margin
         var alpha = inK;
         var plate = new Rect2(mapArea.Position - new Vector2(24, 76 * (1f - outK)), mapArea.Size + new Vector2(48, (76 + 110) * (1f - outK)));
         // dim the table behind the hero card so it reads as one moment (and no half-covered column header peeks out)
         DrawRect(new Rect2(0, 140, 1920, 862), Tokens.Bg.WithAlpha(0.82f * alpha * (1f - outK)));
-        DrawRect(plate, Tokens.Bg.WithAlpha(alpha));
+        DrawRect(plate, Tokens.Bg); // opaque from the first frame: no double exposure while the content fades in
         DrawRect(plate, Tokens.After.WithAlpha(0.8f * alpha * (1f - outK)), false, 2f);
         var t = age - CardInMs;
         justIn.Draw(this, mapArea, t, _data, alpha, showNumerals: outK < 0.5f);
@@ -468,7 +474,66 @@ public partial class LeaderboardView : Node2D
         var named = justIn.Result.Finding.Kind == FindingKind.Named;
         var lineAlpha = alpha * Mathf.Clamp((t - justIn.BloomEndMs) / 400f, 0f, 1f);
         var sentence = justIn.Result.Finding.Sentence();
-        DrawMultilineString(_body, new Vector2(plate.Position.X + 24, mapArea.End.Y + 50), sentence + ".", HorizontalAlignment.Left, plate.Size.X - 48, 34, 2, (named ? Tokens.Alert : Tokens.Ink).WithAlpha(lineAlpha));
+        DrawMultilineString(_body, new Vector2(plate.Position.X + 24, mapArea.End.Y + 50), sentence + ".", HorizontalAlignment.Left, plate.Size.X - 48, 38, 2, (named ? Tokens.Alert : Tokens.Ink).WithAlpha(lineAlpha));
+    }
+
+    /// <summary>
+    /// The room's day in one glyph: every wedge sized by how many runs named that corner least-noticed, the most-named
+    /// corner in red, with the pooled catch rate there vs elsewhere. Counts each run's own finding; no new evidence rule.
+    /// </summary>
+    private void DrawRoom(float w, float top, bool compact)
+    {
+        if (_room is not { Runs: > 0 } room)
+        {
+            return;
+        }
+        DrawLine(new Vector2(PanelLeft, top), new Vector2(PanelRight - 24, top), Tokens.Rule, 2f);
+        var r = compact ? 44f : 56f;
+        var c = new Vector2(PanelLeft + r + 4, top + (compact ? 70 : 132));
+        var max = Math.Max(1, room.NamedPerCorner.Max());
+        const float gap = 0.09f;
+        for (var q = 0; q < 4; q++)
+        {
+            var start = (q * Mathf.Pi / 2f) + gap;
+            var end = ((q + 1) * Mathf.Pi / 2f) - gap;
+            var rq = r * (0.45f + (0.55f * room.NamedPerCorner[q] / max));
+            var color = room.Top is { } tc && (int)tc == q ? Tokens.Alert : Tokens.Before.WithAlpha(0.75f);
+            var pts = new Vector2[18];
+            pts[0] = c + (Vector2.FromAngle((start + end) / 2f) * 3f);
+            for (var s = 0; s < 17; s++)
+            {
+                pts[s + 1] = c + (Vector2.FromAngle(Mathf.Lerp(start, end, s / 16f)) * rq);
+            }
+            DrawColoredPolygon(pts, color);
+        }
+        var x = PanelLeft + (2 * r) + 32;
+        var tw = PanelRight - 24 - x;
+        var runs = string.Create(Inv, $"{room.Runs} {(room.Runs == 1 ? "run" : "runs")}");
+        if (!compact)
+        {
+            Text(_display, "THE ROOM TODAY", new Vector2(PanelLeft, top + 50), 40, Tokens.Muted, w, HorizontalAlignment.Left);
+        }
+        var y0 = top + (compact ? 56 : 124);
+        if (room.Top is { } corner)
+        {
+            var word = Geometry.CornerName(corner);
+            Text(_body, compact ? "room today: " + word : word, new Vector2(x, y0), compact ? 34 : 46, Tokens.Alert, tw, HorizontalAlignment.Left);
+            Text(_body, string.Create(Inv, $"least-noticed in {room.TopCount} of {runs}"), new Vector2(x, y0 + (compact ? 38 : 44)), compact ? 26 : 30, Tokens.Ink, tw, HorizontalAlignment.Left);
+            if (!compact && room.CatchRate[(int)corner] is { } there && room.RateElsewhere(corner) is { } elsewhere)
+            {
+                var rates = string.Create(Inv, $"caught there {there * 100:0}%, elsewhere {elsewhere * 100:0}%");
+                if (_body.GetStringSize(rates, HorizontalAlignment.Left, -1, 28).X > tw)
+                {
+                    rates = string.Create(Inv, $"{there * 100:0}% there, {elsewhere * 100:0}% elsewhere");
+                }
+                Text(_body, rates, new Vector2(x, y0 + 82), 28, Tokens.Muted, tw, HorizontalAlignment.Left);
+            }
+        }
+        else
+        {
+            Text(_body, compact ? "room today: no single corner" : "no single corner yet", new Vector2(x, y0), compact ? 34 : 40, Tokens.Ink, tw, HorizontalAlignment.Left);
+            Text(_body, string.Create(Inv, $"across {runs} today"), new Vector2(x, y0 + (compact ? 38 : 44)), compact ? 26 : 30, Tokens.Muted, tw, HorizontalAlignment.Left);
+        }
     }
 
     /// <summary>What the glyph means, once, at the bottom of the panel.</summary>
