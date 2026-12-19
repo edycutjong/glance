@@ -139,6 +139,8 @@ public partial class GameView : Node2D, IBoardFeed
                 }
                 Press(Key.Q, chord: true); // the operator's quit: exit code 0, which the booth launcher treats as "stop"
                 break;
+            case < 40:
+                break; // Quit() takes effect at the end of the frame; still running 30 frames later = it did not quit
             default:
                 GD.Print("KEYS FAIL Ctrl+Shift+Q did not quit");
                 GetTree().Quit(1);
