@@ -93,13 +93,33 @@ public sealed class LeaderboardStore : ILeaderboardStore
         get { lock (_gate) { EnsureDay(); return _entries.Count; } }
     }
 
+    /// <summary>
+    /// Today's top ranked entry. The attract screen reads this every frame, so it is one pass over the entries
+    /// (same order as <see cref="TopToday"/>: score, then edge speed, then time, then id) with no sort and no rank objects.
+    /// </summary>
     public LeaderboardEntry? BestToday
     {
         get
         {
-            var top = TopToday(1);
-            return top.Count == 0 ? null : top[0].Entry;
+            lock (_gate)
+            {
+                EnsureDay();
+                LeaderboardEntry? best = null;
+                foreach (var e in _entries)
+                {
+                    if (e.Ranked && (best is null || Precedes(e, best))) { best = e; }
+                }
+                return best is null ? null : CopyEntry(best);
+            }
         }
+    }
+
+    private static bool Precedes(LeaderboardEntry a, LeaderboardEntry b)
+    {
+        if (a.Score != b.Score) { return a.Score > b.Score; }
+        if (a.EdgeMs != b.EdgeMs) { return a.EdgeMs < b.EdgeMs; }
+        if (a.Ts != b.Ts) { return a.Ts < b.Ts; }
+        return string.CompareOrdinal(a.Id, b.Id) < 0;
     }
 
     public IReadOnlyCollection<string> UsedCallsigns

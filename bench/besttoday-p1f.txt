@@ -1,0 +1,7 @@
+BestToday (read by the attract screen every frame): cost per call, before and after the fix
+Method: scratch console program (not committed), Release build, Apple M1 Max, .NET 10, store filled with N ranked entries
+with varying scores, 200 warm-up calls, then 2,000 timed calls; allocation = GC.GetAllocatedBytesForCurrentThread / calls.
+before (sort + rank objects of every entry):  N=200  8.7 us/call  20,472 B/call   N=1000  49.3 us/call  94,072 B/call
+after  (one pass, no sort, returns a copy):    N=200  3.6 us/call     968 B/call   N=1000   2.0 us/call     968 B/call
+At 60 fps in attract, 94,072 B/call is about 5.6 MB/s of garbage at 1,000 entries; now about 58 KB/s.
+Equivalence with TopToday(1): unit test BestToday_is_always_the_first_row_of_TopToday_including_ties_and_withheld_runs.

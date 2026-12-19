@@ -243,6 +243,30 @@ public sealed class LeaderboardStoreTests : IDisposable
     }
 
     [Fact]
+    public void BestToday_is_always_the_first_row_of_TopToday_including_ties_and_withheld_runs()
+    {
+        var store = Open();
+        Assert.Null(store.BestToday);
+        var rng = new Random(7);
+        for (var i = 0; i < 60; i++)
+        {
+            _now = _now.AddSeconds(rng.Next(0, 3)); // equal timestamps happen, so the id tie-break is exercised too
+            Record(store, "A-B", rng.Next(100, 400));
+            var best = store.BestToday;
+            Assert.NotNull(best);
+            Assert.Equal(store.TopToday(1)[0].Entry.Id, best.Id);
+        }
+        // a withheld (stamped) run with the highest score of the day never becomes "today's best"
+        var id = NewId(store);
+        var withheld = Played with { Score = 999, Stamp = Stamp.Unreliable };
+        store.Record(LeaderboardEntry.From(withheld, id, _now, "C-D", null, "test-build", false), withheld.Trace);
+        Assert.NotEqual(id, store.BestToday!.Id);
+        Assert.Equal(store.TopToday(1)[0].Entry.Id, store.BestToday.Id);
+        // a copy: changing it cannot change the board
+        Assert.NotSame(store.BestToday, store.BestToday);
+    }
+
+    [Fact]
     public void Callsign_reroll_changes_the_name_everywhere_survives_restart_and_retires_the_old_name()
     {
         var store = Open();

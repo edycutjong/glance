@@ -365,7 +365,17 @@ public partial class GameView : Node2D, IBoardFeed
         }
         _bestMapId = best?.Id;
         var trace = best is null ? null : _store.LoadTrace(best.Id);
-        _bestMap = trace is null ? null : new FieldMapPainter(Run.Replay(trace));
+        try
+        {
+            _bestMap = trace is null ? null : new FieldMapPainter(Run.Replay(trace));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IndexOutOfRangeException or OverflowException or OutOfMemoryException)
+        {
+            // a trace that parses as JSON but does not describe a playable run (hand-edited or from a future version):
+            // the attract background falls back to the example map instead of taking the booth down
+            Log("BEST MAP replay skipped " + _bestMapId + ": " + ex.GetType().Name);
+            _bestMap = null;
+        }
     }
 
     private void Log(string line)
@@ -838,8 +848,12 @@ public partial class GameView : Node2D, IBoardFeed
             case SessionState.Countdown:
                 if (_lastShownRunId is not null)
                 {
-                    // the replay number: next_run_started - field_map_shown, joined on the run whose map was shown
-                    AppendEvent(_lastShownRunId, "next_run_started");
+                    // the replay number: next_run_started - field_map_shown, joined on the run whose map was shown.
+                    // Only an "Again" (same sitting) is a replay; a new player after the result timed out is not
+                    if (_session.PreviousInSitting is not null)
+                    {
+                        AppendEvent(_lastShownRunId, "next_run_started");
+                    }
                     _lastShownRunId = null;
                 }
                 if (_session.PreviousInSitting is null)
@@ -874,11 +888,10 @@ public partial class GameView : Node2D, IBoardFeed
                 }
                 _bloomDots = 0;
                 _bloomFinal = false;
-                if (_lastRecordedId is not null && _lastRecordedId == _lastRunId)
-                {
-                    AppendEvent(_lastRecordedId, "field_map_shown");
-                    _lastShownRunId = _lastRecordedId;
-                }
+                // the Field Map starts printing now; the run is only handed to the store after this handler returns
+                // (Session raises RunFinished after the state change), so the event is written for THIS run in RecordRun,
+                // stamped with this moment (the old code wrote it here for the previous run of the sitting)
+                _mapShownAtUnixMs = DateTimeOffset.Now.ToUnixTimeMilliseconds();
                 if (!_sim)
                 {
                     Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -969,9 +982,24 @@ public partial class GameView : Node2D, IBoardFeed
             var id = _store.NewId();
             var againOf = previousIsAgain() ? _lastRunId : null;
             var entry = LeaderboardEntry.From(result, id, DateTimeOffset.Now, _callsign, againOf, _buildId, _botProfile is not null);
-            _store.Record(entry, result.Trace);
+            try
+            {
+                _store.Record(entry, result.Trace);
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && _store.TodayEntries().Any(e => e.Id == id))
+            {
+                // the run line is already committed and fsynced; only the rebuildable snapshot write failed, so the run
+                // is saved (the next open or record rebuilds the snapshot from the log)
+                Log("SNAPSHOT ERROR (run committed): " + ex.Message);
+            }
             _lastRecordedId = id;
             _lastRunId = id;
+            if (_mapShownAtUnixMs is { } shownAt)
+            {
+                AppendEvent(id, "field_map_shown", shownAt);
+                _lastShownRunId = id;
+                _mapShownAtUnixMs = null;
+            }
             _sittingRunIds.Add(id);
             _problem = null;
             if (result.Ranked && _store.RankOf(id) is { } rank)
@@ -991,14 +1019,18 @@ public partial class GameView : Node2D, IBoardFeed
         bool previousIsAgain() => _session.PreviousInSitting is not null && _lastRunId is not null;
     }
 
-    private void AppendEvent(string runId, string type)
+    private long? _mapShownAtUnixMs;
+
+    private void AppendEvent(string runId, string type, long? atUnixMs = null)
     {
         try
         {
-            _store?.AppendEvent(runId, type, DateTimeOffset.Now.ToUnixTimeMilliseconds());
+            _store?.AppendEvent(runId, type, atUnixMs ?? DateTimeOffset.Now.ToUnixTimeMilliseconds());
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // an event is a later, optional fact: it must never stop a finished run from being saved (the Result
+            // state handler calls this before the run is handed to the store)
             Log("EVENT ERROR " + ex.Message);
         }
     }
