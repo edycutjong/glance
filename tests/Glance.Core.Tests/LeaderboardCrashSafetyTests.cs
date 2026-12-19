@@ -236,7 +236,7 @@ public sealed class LeaderboardCrashSafetyTests : IDisposable
         AssertCommittedLines(first.Id, edited.Id, other.Id, "next");
     }
 
-    [Fact(Skip = "J3 finding: AppendEvent glues a new event to an unterminated event tail.")]
+    [Fact] // J3 finding (fixed in P1c): AppendEvent glues a new event to an unterminated event tail.
     public void Torn_event_tail_does_not_consume_the_next_appended_event()
     {
         Prepare(Entry("run", 300));
@@ -267,11 +267,11 @@ public sealed class LeaderboardCrashSafetyTests : IDisposable
         Assert.Equal(entry.Id, Assert.Single(recovered.TopToday()).Entry.Id);
     }
 
-    [Fact(Skip = "J3 finding: A ranked out-of-range JSON number makes snapshot serialization throw on open.")]
+    [Fact] // J3 finding (fixed in P1c): A ranked out-of-range JSON number makes snapshot serialization throw on open.
     public void Ranked_out_of_range_number_is_counted_as_garbage_without_preventing_open() =>
         CheckOutOfRangeNumber(ranked: true);
 
-    [Fact(Skip = "J3 finding: An unranked out-of-range JSON number is accepted instead of counted as garbage.")]
+    [Fact] // J3 finding (fixed in P1c): An unranked out-of-range JSON number is accepted instead of counted as garbage.
     public void Unranked_out_of_range_number_is_counted_as_garbage_without_preventing_open() =>
         CheckOutOfRangeNumber(ranked: false);
 
@@ -316,7 +316,7 @@ public sealed class LeaderboardCrashSafetyTests : IDisposable
         Directory.CreateDirectory(RunsPath);
         var entries = Enumerable.Range(0, 500).Select(i => Entry(
             "run-" + i.ToString("D3", CultureInfo.InvariantCulture),
-            i == 499 ? 9999 : i < 3 ? 1000 - i : 997 - ((i - 3) / 2),
+            i == 499 ? 1000 : i < 3 ? 1000 - i : 997 - ((i - 3) / 2),
             ranked: i != 499) with { EdgeMs = i % 2 }).ToArray();
         File.WriteAllText(DayPath, string.Concat(entries.Reverse().Select(entry => JsonSerializer.Serialize(entry) + "\n")));
 

@@ -65,7 +65,15 @@ public sealed record LeaderboardEntry(
             Hits is null || Hits.Length != Constants.Locations ||
             Shown is null || Shown.Length != Constants.Locations ||
             CornerCounts is null || CornerCounts.Length != 4 || CornerCounts.Any(c => c is null || c.Length != 2) ||
-            Minimap is null || Minimap.Length != 2)
+            Minimap is null || Minimap.Length != 2 ||
+            // numbers a run can actually produce; anything else (1e9999 -> Infinity, a negative count) is a
+            // corrupt line, counted as garbage instead of breaking the snapshot on open (J3 finding)
+            !double.IsFinite(Det) || Det is < 0 or > 1 || !double.IsFinite(Fix) || Fix is < 0 or > 1 ||
+            !double.IsFinite(RefreshHz) || RefreshHz is <= 0 or > 1000 ||
+            Score is < 0 or > 1000 || EdgeMs < 0 || MedianReactionMs < 0 ||
+            FalseAlarms < 0 || CatchFalseAlarms < 0 || RingLosses < 0 ||
+            Hits.Any(h => h < 0) || Shown.Any(n => n < 0) || BestMs.Any(b => b is < 0) ||
+            CornerCounts.Any(c => c[0] < 0 || c[1] < c[0]) || Minimap[0] < 0 || Minimap[1] < Minimap[0])
         {
             throw new JsonException("Invalid leaderboard entry.");
         }

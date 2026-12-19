@@ -526,7 +526,17 @@ public sealed class LeaderboardStore : ILeaderboardStore
 
     private static void AppendDurable(string path, string content)
     {
-        using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.Read);
+        using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+        // a crash can leave an unterminated tail; end it first so the new line never glues onto it
+        // (the torn tail then reads back as one skipped garbage line; J3 finding)
+        var needsNewline = false;
+        if (stream.Length > 0)
+        {
+            stream.Seek(-1, SeekOrigin.End);
+            needsNewline = stream.ReadByte() != '\n';
+        }
+        stream.Seek(0, SeekOrigin.End);
+        if (needsNewline) { stream.WriteByte((byte)'\n'); }
         stream.Write(Encoding.UTF8.GetBytes(content));
         stream.Flush(true);
     }
