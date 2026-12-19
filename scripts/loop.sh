@@ -14,15 +14,19 @@ else GODOT_BIN=/Applications/Godot_mono.app/Contents/MacOS/Godot; fi
 dotnet build src/Glance.Game/Glance.Game.csproj -warnaserror -nologo -v quiet
 "$GODOT_BIN" --headless --path src/Glance.Game --import >/dev/null 2>&1
 LOG="$(mktemp)"
+DATA="$(mktemp -d)"   # a fresh leaderboard per proof: bot runs never touch the booth's user://glance
 set +e
-"$GODOT_BIN" --headless --path src/Glance.Game --fixed-fps 60 -- --bot blind-lower-right --demo-seed 20261226 --sessions "$SESSIONS" >"$LOG" 2>&1
+"$GODOT_BIN" --headless --path src/Glance.Game --fixed-fps 60 -- --bot blind-lower-right --demo-seed 20261226 --sessions "$SESSIONS" --data-dir "$DATA" >"$LOG" 2>&1
 CODE=$?
 set -e
-grep -E '^(STATE|RUN|BOT|LOOP)' "$LOG" || true
+grep -E '^(STATE|RUN|BOT|LOOP|STORE|SAVED|BOARD)' "$LOG" | sed "s|$DATA|<tmp>|" || true
 fail() { echo "loop: FAIL ($1)"; tail -30 "$LOG"; exit 1; }
 [[ $CODE -eq 0 ]] || fail "exit $CODE"
 grep -q '^LOOP PASS' "$LOG" || fail "no LOOP PASS"
 [[ "$(grep -c '^BOT MATCH' "$LOG")" -eq "$SESSIONS" ]] || fail "not every session matched"
+[[ "$(grep -c '^SAVED ' "$LOG")" -eq "$SESSIONS" ]] || fail "not every session was saved to the leaderboard"
+[[ "$(grep -c . "$DATA"/day-*.jsonl)" -eq "$SESSIONS" ]] || fail "day file does not hold one line per session"
+[[ "$(ls "$DATA"/runs/*.json | wc -l | tr -d ' ')" -eq "$SESSIONS" ]] || fail "not one trace per session"
 ! grep -qE '^(ERROR|SCRIPT ERROR)|Unhandled exception' "$LOG" || fail "engine errors in log"
 python3 - "$LOG" <<'PY' || fail "session 1 differs from bench/demo-run.json"
 import json, re, sys

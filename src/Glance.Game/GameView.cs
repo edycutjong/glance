@@ -10,14 +10,33 @@ namespace Glance.Game;
 /// timestamps clicks and draws. In bot mode a seeded bot drives the same session headless and the node checks
 /// that the shell produced exactly the result the bot's own run produced.
 /// </summary>
-public partial class GameView : Node2D
+public partial class GameView : Node2D, IBoardFeed
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private static readonly Rect2 MapArea = new(40, 150, 1344, 756);
     private const float RightColumnX = 1428;
     private static readonly Rect2 AgainButton = new(RightColumnX, 930, 280, 76);
 
-    private readonly List<(RunResult Result, string Callsign)> _today = [];
+    private static readonly Rect2 RerollButton = new(RightColumnX + 250, 126, 200, 42);
+    private LeaderboardStore? _store;
+    private string _dataDir = "";
+    private int _boardVersion;
+    private string? _lastRecordedId;
+    private string? _lastRunId;
+    private string? _lastShownRunId;
+    private bool _rerollUsed;
+    private FieldMapPainter? _bestMap;
+    private string? _bestMapId;
+    private DateOnly _deckDay;
+    private string _buildId = "dev";
+    private string? _toast;
+    private long _toastUntilMs;
+    private bool _overlay;
+    private bool _inlineWanted;
+    private bool _reducedMotion;
+    private bool _muted;
+    private long _resetArmedAtMs = -100_000;
+    private readonly Queue<string> _log = new();
     private readonly List<(Vector2 Pos, long AtMs, bool Minimap)> _pulses = [];
     private readonly List<long> _falseAlarmTicks = [];
     private SessionStateMachine _session = null!;
@@ -26,7 +45,6 @@ public partial class GameView : Node2D
     private string? _rankLine;
     private string? _deltaLine;
     private FieldMapPainter? _painter;
-    private FieldMapPainter? _ghost;
     private FieldMapPainter _exampleGhost = null!;
     private const ulong ExampleSeed = 20261227;
 
@@ -70,6 +88,34 @@ public partial class GameView : Node2D
     /// <summary>Save PNG frames of each screen (attract, countdown, play, bloom, result) into a directory (windowed only).</summary>
     public void CaptureTo(string dir) => _captureDir = dir;
 
+    /// <summary>Where the leaderboard lives (default user://glance/; bots and checks pass their own).</summary>
+    public void UseDataDir(string dir) => _dataDir = dir;
+
+    /// <summary>Single-screen booths: the board drawn inside this window between runs (F2; on by default there).</summary>
+    public LeaderboardView? InlineBoard
+    {
+        get => _inlineBoard;
+        set
+        {
+            _inlineBoard = value;
+            _inlineWanted = value is not null;
+        }
+    }
+
+    private LeaderboardView? _inlineBoard;
+
+    /// <summary>The second screen's index for the F1 overlay (-1 = none).</summary>
+    public int SecondScreen { get; set; } = -1;
+
+    public ILeaderboardStore? Store => _store;
+    public int BoardVersion => _boardVersion;
+    public string? LastRecordedId => _lastRecordedId;
+    public SessionState State => _session.State;
+    public int PlayMs => _session.PlayMs;
+    public string Callsign => _callsign;
+    public FieldMapPainter? BestMap => _bestMap;
+    public bool ReducedMotion => _reducedMotion;
+
     /// <summary>Configure a headless/windowed bot session before the node enters the tree.</summary>
     public void UseBot(BotProfile profile, ulong firstSeed, int sessions)
     {
@@ -85,19 +131,107 @@ public partial class GameView : Node2D
         _headless = DisplayServer.GetName() == "headless";
         var hz = _headless ? -1 : DisplayServer.ScreenGetRefreshRate();
         _refreshHz = _sim || hz < 20 || hz > 600 ? 60 : Math.Round(hz, 2);
-        _display = Fonts("Big Shoulders Display", "Barlow Condensed", "Arial Narrow", "Helvetica Neue Condensed Bold", "sans-serif");
-        _body = Fonts("Atkinson Hyperlegible", "Helvetica Neue", "Arial", "sans-serif");
-        _data = Fonts("IBM Plex Mono", "SF Mono", "Menlo", "monospace");
+        _display = Tokens.Display();
+        _body = Tokens.Body();
+        _data = Tokens.Data();
         _flareTex = BuildFlareTexture();
 
-        var day = DateTime.Now.ToString("yyyyMMdd", Inv);
-        _deck = new CallsignDeck(ulong.Parse(day, Inv));
+        _buildId = BuildId();
+        OpenStore();
         _session = new SessionStateMachine(NextSeed, _refreshHz);
         _exampleGhost = new FieldMapPainter(Scorer.Score(BotPlayer.Demo(ExampleSeed, BotProfile.BlindLowerRight, _refreshHz)));
         _session.StateChanged += OnStateChanged;
         _session.RunFinished += OnRunFinished;
         _session.RunAborted += () => GD.Print($"RUN ABORTED idle t={NowMs()}");
         GD.Print(string.Create(Inv, $"GLANCE game refresh_hz={_refreshHz} sim={_sim} bot={_botProfile?.Slug() ?? "none"}"));
+    }
+
+    private static string BuildId()
+    {
+        var info = typeof(GameView).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion;
+        var plus = info?.IndexOf('+', StringComparison.Ordinal) ?? -1;
+        return plus >= 0 && info!.Length > plus + 7 ? info.Substring(plus + 1, 7) : "dev";
+    }
+
+    private void OpenStore()
+    {
+        var dir = string.IsNullOrEmpty(_dataDir) ? ProjectSettings.GlobalizePath(_botProfile is null ? "user://glance" : "user://glance-bot") : _dataDir;
+        try
+        {
+            _store = new LeaderboardStore(dir, () => DateTimeOffset.Now);
+            var rec = _store.Recovery;
+            var bad = rec.TruncatedLines + rec.GarbageLines + rec.WrongVersionLines + rec.DuplicateIds;
+            Log(string.Create(Inv, $"STORE dir={dir} today={_store.TodayCount} ranked={_store.TopToday(int.MaxValue).Count} truncated={rec.TruncatedLines} garbage={rec.GarbageLines} wrong_version={rec.WrongVersionLines} duplicates={rec.DuplicateIds} orphans={rec.OrphanTraces} missing_traces={rec.MissingTraces}"));
+            if (bad > 0)
+            {
+                Toast(string.Create(Inv, $"leaderboard file recovered: {bad} bad {(bad == 1 ? "line" : "lines")} skipped"));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // never fatal: the game still plays, it just cannot keep scores (and says so)
+            _store = null;
+            Log("STORE ERROR " + ex.Message);
+            Toast("leaderboard unavailable: " + ex.Message);
+        }
+        NewDeckIfNewDay(force: true);
+        RefreshBoard();
+    }
+
+    private void NewDeckIfNewDay(bool force = false)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        if (!force && today == _deckDay)
+        {
+            return;
+        }
+        _deckDay = today;
+        var day = ulong.Parse(today.ToString("yyyyMMdd", Inv), Inv);
+        _deck = new CallsignDeck(day, _store?.UsedCallsigns);
+        if (!force)
+        {
+            Log("DAY rollover " + today.ToString("yyyy-MM-dd", Inv));
+            RefreshBoard();
+        }
+    }
+
+    /// <summary>Re-reads today's board: bumps the version monitor 2 watches and rebuilds the ghost of the day's best human map.</summary>
+    private void RefreshBoard()
+    {
+        _boardVersion++;
+        if (_store is null)
+        {
+            _bestMap = null;
+            _bestMapId = null;
+            return;
+        }
+        var best = _store.TopToday(int.MaxValue).Select(r => r.Entry).FirstOrDefault(e => !e.Bot || _botProfile is not null);
+        if (best?.Id == _bestMapId)
+        {
+            return;
+        }
+        _bestMapId = best?.Id;
+        var trace = best is null ? null : _store.LoadTrace(best.Id);
+        _bestMap = trace is null ? null : new FieldMapPainter(Run.Replay(trace));
+    }
+
+    private void Log(string line)
+    {
+        GD.Print(line);
+        _log.Enqueue(DateTime.Now.ToString("HH:mm:ss ", Inv) + line);
+        while (_log.Count > 5)
+        {
+            _log.Dequeue();
+        }
+    }
+
+    private void Toast(string text, long ms = 5_000)
+    {
+        _toast = text;
+        _toastUntilMs = (long)Time.GetTicksMsec() + ms;
+        GD.Print("TOAST " + text);
     }
 
     private ulong NextSeed()
@@ -137,6 +271,11 @@ public partial class GameView : Node2D
             FeedRingTicks(now, InsideRing());
         }
         _session.Update(now);
+        if (InlineBoard is not null)
+        {
+            // single-screen booths: the board only between runs, never during play (ui.md)
+            InlineBoard.Visible = _inlineWanted && _session.State == SessionState.Attract;
+        }
         MaybeCapture(now);
         _pulses.RemoveAll(p => now - p.AtMs > 420);
         _falseAlarmTicks.RemoveAll(t => now - t > 300);
@@ -171,6 +310,11 @@ public partial class GameView : Node2D
             return;
         }
         var now = NowMs();
+        if (@event is InputEventKey { Pressed: true, Echo: false } key && OperatorKey(key))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         switch (@event)
         {
             case InputEventMouseMotion:
@@ -179,7 +323,11 @@ public partial class GameView : Node2D
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb:
                 if (_session.State == SessionState.Result)
                 {
-                    if (AgainButton.HasPoint(GetGlobalMousePosition()))
+                    if (RerollButton.HasPoint(GetGlobalMousePosition()))
+                    {
+                        Reroll();
+                    }
+                    else if (AgainButton.HasPoint(GetGlobalMousePosition()))
                     {
                         _session.Again(now);
                     }
@@ -193,6 +341,122 @@ public partial class GameView : Node2D
                 break;
             default:
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Operator keys (architecture.md): F1 overlay, F2 board on this screen, F3 reset day (press twice), F4 CSV to the
+    /// desktop, F5 mute, F6 reduced motion; each also on Ctrl+Shift+1..6 because Mac keyboards send the F-row to the
+    /// system; Ctrl+Shift+Q quits with exit code 0 (the booth launcher stops instead of relaunching).
+    /// </summary>
+    private bool OperatorKey(InputEventKey key)
+    {
+        var chord = key.CtrlPressed && key.ShiftPressed;
+        var n = key.Keycode switch
+        {
+            Key.F1 => 1, Key.F2 => 2, Key.F3 => 3, Key.F4 => 4, Key.F5 => 5, Key.F6 => 6,
+            Key.Key1 when chord => 1, Key.Key2 when chord => 2, Key.Key3 when chord => 3,
+            Key.Key4 when chord => 4, Key.Key5 when chord => 5, Key.Key6 when chord => 6,
+            Key.Q when chord => 9,
+            _ => 0,
+        };
+        switch (n)
+        {
+            case 1:
+                _overlay = !_overlay;
+                break;
+            case 2:
+                if (InlineBoard is null)
+                {
+                    Toast("the leaderboard is on screen " + SecondScreen.ToString(Inv));
+                    break;
+                }
+                _inlineWanted = !_inlineWanted;
+                Toast(_inlineWanted ? "leaderboard on this screen between runs" : "leaderboard hidden");
+                Log("F2 inline_board=" + _inlineWanted);
+                break;
+            case 3:
+                ResetDay();
+                break;
+            case 4:
+                ExportCsv();
+                break;
+            case 5:
+                _muted = !_muted;
+                AudioServer.SetBusMute(0, _muted);
+                Toast(_muted ? "sound muted" : "sound on");
+                Log("F5 muted=" + _muted);
+                break;
+            case 6:
+                _reducedMotion = !_reducedMotion;
+                Toast(_reducedMotion ? "reduced motion on" : "reduced motion off");
+                Log("F6 reduced_motion=" + _reducedMotion);
+                break;
+            case 9:
+                Log("QUIT operator");
+                GetTree().Quit(0);
+                break;
+            default:
+                return false;
+        }
+        return true;
+    }
+
+    private void ResetDay()
+    {
+        var t = (long)Time.GetTicksMsec();
+        if (_store is null)
+        {
+            return;
+        }
+        if (_session.State is SessionState.Countdown or SessionState.Playing)
+        {
+            Toast("reset day waits until the run ends");
+            return;
+        }
+        if (t - _resetArmedAtMs > 3_000)
+        {
+            _resetArmedAtMs = t;
+            Toast(string.Create(Inv, $"press F3 again within 3 s to archive today's {_store.TodayCount} runs and start a fresh board"), 3_000);
+            return;
+        }
+        _resetArmedAtMs = -100_000;
+        var count = _store.TodayCount;
+        try
+        {
+            _store.ArchiveDay();
+            Log(string.Create(Inv, $"RESET DAY archived={count}"));
+            Toast(string.Create(Inv, $"day archived: {count} runs moved to archive/ (nothing deleted)"));
+            _lastRecordedId = null;
+            _lastRunId = null;
+            _lastShownRunId = null;
+            NewDeckIfNewDay(force: true);
+            RefreshBoard();
+        }
+        catch (IOException ex)
+        {
+            Toast("reset failed: " + ex.Message);
+        }
+    }
+
+    private void ExportCsv()
+    {
+        if (_store is null)
+        {
+            return;
+        }
+        var desktop = OS.GetSystemDir(OS.SystemDir.Desktop);
+        var dir = string.IsNullOrEmpty(desktop) || !Directory.Exists(desktop) ? ProjectSettings.GlobalizePath("user://glance") : desktop;
+        var path = Path.Combine(dir, DateTime.Now.ToString("'glance-'yyyy-MM-dd'-'HHmm'.csv'", Inv));
+        try
+        {
+            File.WriteAllText(path, Board.Csv(_store.TodayEntries(), _store.TopToday(int.MaxValue)));
+            Log("CSV " + path);
+            Toast(string.Create(Inv, $"exported {_store.TodayCount} runs to {path}"), 6_000);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Toast("export failed: " + ex.Message);
         }
     }
 
@@ -233,10 +497,19 @@ public partial class GameView : Node2D
         switch (to)
         {
             case SessionState.Countdown:
+                if (_lastShownRunId is not null)
+                {
+                    // the replay number: next_run_started - field_map_shown, joined on the run whose map was shown
+                    AppendEvent(_lastShownRunId, "next_run_started");
+                    _lastShownRunId = null;
+                }
                 if (_session.PreviousInSitting is null)
                 {
+                    NewDeckIfNewDay();
                     _callsign = _deck.Draw();
+                    _lastRunId = null;
                 }
+                _rerollUsed = false;
                 _deltaLine = null;
                 _ringTicksFed = 0;
                 if (_botProfile is { } profile)
@@ -251,6 +524,11 @@ public partial class GameView : Node2D
                 }
                 break;
             case SessionState.Result:
+                if (_lastRecordedId is not null && _lastRecordedId == _lastRunId)
+                {
+                    AppendEvent(_lastRecordedId, "field_map_shown");
+                    _lastShownRunId = _lastRecordedId;
+                }
                 if (!_sim)
                 {
                     Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -258,6 +536,7 @@ public partial class GameView : Node2D
                 break;
             case SessionState.Attract:
                 _painter = null;
+                NewDeckIfNewDay();
                 _attractSinceMs = NowMs();
                 if (!_sim)
                 {
@@ -280,13 +559,8 @@ public partial class GameView : Node2D
         _painter = new FieldMapPainter(result);
         var previous = _session.PreviousInSitting;
         _deltaLine = previous is null ? null : SittingDelta.Line(previous, result);
-        _today.Add((result, _callsign));
-        var ranked = _today.Where(x => x.Result.Ranked)
-            .OrderByDescending(x => x.Result.Score).ThenBy(x => x.Result.EdgeSpeedMs).ToList();
-        var pos = ranked.FindIndex(x => ReferenceEquals(x.Result, result));
-        _rankLine = result.Ranked ? $"#{pos + 1} of {ranked.Count} today" : "not ranked: score withheld";
-        var best = ranked.FirstOrDefault();
-        _ghost = best.Result is null ? null : new FieldMapPainter(best.Result);
+        _rankLine = result.Ranked ? "not saved" : "not ranked: score withheld";
+        RecordRun(result);
         GD.Print(DemoSummary.Line(result));
         if (_botRun is not null)
         {
@@ -300,6 +574,69 @@ public partial class GameView : Node2D
             GD.Print($"BOT {(match ? "MATCH" : "MISMATCH")} session={_sessionsDone + 1}");
         }
         _sessionsDone++;
+    }
+
+    private void RecordRun(RunResult result)
+    {
+        if (_store is null)
+        {
+            return;
+        }
+        try
+        {
+            var id = _store.NewId();
+            var againOf = previousIsAgain() ? _lastRunId : null;
+            var entry = LeaderboardEntry.From(result, id, DateTimeOffset.Now, _callsign, againOf, _buildId, _botProfile is not null);
+            _store.Record(entry, result.Trace);
+            _lastRecordedId = id;
+            _lastRunId = id;
+            if (result.Ranked && _store.RankOf(id) is { } rank)
+            {
+                _rankLine = string.Create(Inv, $"#{rank.Rank} of {rank.Total} today");
+            }
+            Log(string.Create(Inv, $"SAVED id={id} callsign={_callsign} ranked={result.Ranked} today={_store.TodayCount}"));
+            RefreshBoard();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException)
+        {
+            Log("SAVE ERROR " + ex.Message);
+            Toast("this run could not be saved: " + ex.Message, 8_000);
+        }
+
+        bool previousIsAgain() => _session.PreviousInSitting is not null && _lastRunId is not null;
+    }
+
+    private void AppendEvent(string runId, string type)
+    {
+        try
+        {
+            _store?.AppendEvent(runId, type, DateTimeOffset.Now.ToUnixTimeMilliseconds());
+        }
+        catch (IOException ex)
+        {
+            Log("EVENT ERROR " + ex.Message);
+        }
+    }
+
+    private void Reroll()
+    {
+        if (_rerollUsed || _store is null || _lastRunId is null)
+        {
+            return;
+        }
+        var next = _deck.Draw();
+        try
+        {
+            _store.RerollCallsign(_lastRunId, next);
+            _rerollUsed = true;
+            _callsign = next;
+            Log("REROLL " + next);
+            RefreshBoard();
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException)
+        {
+            Toast("could not change the name: " + ex.Message);
+        }
     }
 
     private void MaybeCapture(long now)
@@ -405,12 +742,58 @@ public partial class GameView : Node2D
                 DrawResult(now);
                 break;
         }
+        DrawToast();
+        if (_overlay)
+        {
+            DrawOverlay();
+        }
+    }
+
+    private void DrawToast()
+    {
+        if (_toast is null || (long)Time.GetTicksMsec() > _toastUntilMs)
+        {
+            return;
+        }
+        var size = _body.GetStringSize(_toast, HorizontalAlignment.Left, -1, 26);
+        var box = new Rect2(960 - (size.X / 2) - 24, 1000, size.X + 48, 52);
+        DrawRect(box, Tokens.Bg.WithAlpha(0.92f));
+        DrawRect(box, Tokens.Muted, false, 2f);
+        Text(_body, _toast, new Vector2(0, 1035), 26, Tokens.Ink, 1920);
+    }
+
+    private void DrawOverlay()
+    {
+        var box = new Rect2(40, 40, 900, 470);
+        DrawRect(box, Tokens.Bg.WithAlpha(0.95f));
+        DrawRect(box, Tokens.Ink, false, 2f);
+        var lines = new List<string>
+        {
+            "OPERATOR  ·  build " + _buildId,
+            string.Create(Inv, $"today {_store?.TodayCount ?? 0} runs  ·  seed {(_session.Run?.Seed ?? _session.LastResult?.Seed)?.ToString(Inv) ?? "—"}"),
+            string.Create(Inv, $"second screen {(SecondScreen >= 0 ? SecondScreen.ToString(Inv) : "none (F2 board)")}  ·  sound {(_muted ? "MUTED" : "on")}  ·  reduced motion {(_reducedMotion ? "ON" : "off")}"),
+            "F1 this panel  F2 board here  F3 reset day (x2)",
+            "F4 export CSV  F5 mute  F6 reduced motion",
+            "Ctrl+Shift+1..6 = F1..F6  ·  Ctrl+Shift+Q quit",
+        };
+        var y = 90f;
+        foreach (var l in lines)
+        {
+            Text(_data, l, new Vector2(70, y), 24, Tokens.Ink, 840, HorizontalAlignment.Left);
+            y += 40;
+        }
+        y += 6;
+        foreach (var l in _log)
+        {
+            Text(_data, l, new Vector2(70, y), 18, Tokens.Muted, 840, HorizontalAlignment.Left);
+            y += 28;
+        }
     }
 
     private void DrawAttract(long now)
     {
         // behind the title: today's best Field Map, or (before anyone has played) an example from a seeded bot run
-        (_ghost ?? _exampleGhost).Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.2f, showNumerals: false);
+        (_bestMap ?? _exampleGhost).Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.2f, showNumerals: false);
         var t = (now - _attractSinceMs) / 1000f;
         Text(_display, "GLANCE", new Vector2(0, 360), 150, Tokens.Ink, 1920);
         Text(_body, "Keep your cursor in the ring. Click when amber flashes.", new Vector2(0, 470), 34, Tokens.Ink, 1920);
@@ -436,13 +819,13 @@ public partial class GameView : Node2D
 
         var pulse = 0.8f + (0.2f * Mathf.Sin(t * 3.2f));
         Text(_display, "CLICK TO START", new Vector2(0, 900), 56, Tokens.After.WithAlpha(pulse), 1920);
-        var best = _today.Where(x => x.Result.Ranked).OrderByDescending(x => x.Result.Score).FirstOrDefault();
-        var line = best.Result is null
+        var best = _store?.BestToday;
+        var line = best is null
             ? "First run sets today's score to beat"
-            : $"Today's best  {best.Result.Score}  ·  {best.Callsign}";
+            : string.Create(Inv, $"Today's best  {best.Score}  ·  {best.Callsign}");
         Text(_data, line, new Vector2(0, 980), 26, Tokens.Muted, 1920);
         Text(_body, "made for the Cloud9 x JetBrains hackathon", new Vector2(0, 1050), 18, Tokens.Muted.WithAlpha(0.7f), 1920);
-        Text(_body, _ghost is null ? "BACKGROUND: EXAMPLE FIELD MAP · simulated player (seeded bot)" : "BACKGROUND: today's best Field Map", new Vector2(40, 1050), 22, Tokens.Ink.WithAlpha(0.85f), 760, HorizontalAlignment.Left);
+        Text(_body, _bestMap is null ? "BACKGROUND: EXAMPLE FIELD MAP · simulated player (seeded bot)" : "BACKGROUND: today's best Field Map", new Vector2(40, 1050), 22, Tokens.Ink.WithAlpha(0.85f), 760, HorizontalAlignment.Left);
     }
 
     private void DrawCountdown()
@@ -568,7 +951,7 @@ public partial class GameView : Node2D
     {
         var p = _painter!;
         var r = p.Result;
-        var t = (float)(now - _resultAtMs);
+        var t = _reducedMotion ? p.BloomEndMs + 2_000f : (float)(now - _resultAtMs);
         var bloomDone = t >= p.BloomEndMs;
         var mapRight = MapArea.End.X;
 
@@ -593,6 +976,19 @@ public partial class GameView : Node2D
         var w = 1880 - x;
         Text(_display, _callsign, new Vector2(x, 112), 50, Tokens.Ink, w, HorizontalAlignment.Left);
         Text(_body, _rankLine ?? "", new Vector2(x, 156), 26, Tokens.Muted, w, HorizontalAlignment.Left);
+        if (!_rerollUsed && _store is not null && _lastRunId is not null)
+        {
+            var hoverName = RerollButton.HasPoint(GetGlobalMousePosition());
+            if (hoverName)
+            {
+                DrawRect(RerollButton, Tokens.Ink);
+            }
+            else
+            {
+                DrawRect(RerollButton, Tokens.Muted, false, 2f);
+            }
+            Text(_body, "NEW NAME  ↻", RerollButton.Position + new Vector2(0, 29), 22, hoverName ? Tokens.Bg : Tokens.Ink, RerollButton.Size.X);
+        }
 
         var u = Mathf.Clamp((t - p.BloomEndMs + 200) / 700f, 0f, 1f);
         Text(_body, "SCORE", new Vector2(x, 236), 20, Tokens.Muted, w, HorizontalAlignment.Left);
@@ -700,7 +1096,6 @@ public partial class GameView : Node2D
     private void Text(Font font, string text, Vector2 pos, int size, Color color, float width, HorizontalAlignment align = HorizontalAlignment.Center) =>
         DrawString(font, pos, text, align, width, size, color);
 
-    private static SystemFont Fonts(params string[] names) => new() { FontNames = names, Antialiasing = TextServer.FontAntialiasing.Gray };
 
     /// <summary>Soft-edged amber disc: solid to 77% of the radius, then a short falloff (constant contrast, no glow halo).</summary>
     private static GradientTexture2D BuildFlareTexture()

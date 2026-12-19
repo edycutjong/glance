@@ -20,5 +20,14 @@ public static class Tokens
     /// <summary>Grid lines, panel borders, the ruled lines of the printout.</summary>
     public static readonly Color Rule = new("#262A27");
 
+    /// <summary>Condensed caps like a printout header (OFL faces vendored in P1d; system fallbacks until then).</summary>
+    public static SystemFont Display() => Font("Big Shoulders Display", "Barlow Condensed", "Arial Narrow", "Helvetica Neue Condensed Bold", "sans-serif");
+    /// <summary>Drawn for low-vision legibility, the exact skill under test.</summary>
+    public static SystemFont Body() => Font("Atkinson Hyperlegible", "Helvetica Neue", "Arial", "sans-serif");
+    /// <summary>Only for measured numerals: ms, scores, seeds, the reliability box.</summary>
+    public static SystemFont Data() => Font("IBM Plex Mono", "SF Mono", "Menlo", "monospace");
+
+    private static SystemFont Font(params string[] names) => new() { FontNames = names, Antialiasing = TextServer.FontAntialiasing.Gray };
+
     public static Color WithAlpha(this Color c, float a) => new(c.R, c.G, c.B, c.A * a);
 }

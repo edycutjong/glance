@@ -29,6 +29,11 @@ public partial class Main : Node2D
     private ulong _demoSeed = 20261226;
     private int _sessions = 1;
     private string? _captureDir;
+    private string? _dataDir;
+    private bool _booth;
+    private bool _windowed;
+    private bool _single;
+    private int _secondScreen = -2; // -2 = auto
 
     public override void _Ready()
     {
@@ -63,6 +68,22 @@ public partial class Main : Node2D
                 case "--capture" when i + 1 < args.Length:
                     _captureDir = args[++i];
                     break;
+                case "--data-dir" when i + 1 < args.Length:
+                    _dataDir = args[++i];
+                    break;
+                case "--booth":
+                    // kiosk: play window fullscreen, leaderboard fullscreen on the second screen (or F2 mode on one screen)
+                    _booth = true;
+                    break;
+                case "--windowed":
+                    _windowed = true;
+                    break;
+                case "--single":
+                    _single = true;
+                    break;
+                case "--second-screen" when i + 1 < args.Length:
+                    _secondScreen = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                    break;
                 case "--frames" when i + 1 < args.Length:
                     _targetFrames = int.Parse(args[++i], CultureInfo.InvariantCulture);
                     break;
@@ -85,7 +106,12 @@ public partial class Main : Node2D
             {
                 game.CaptureTo(_captureDir);
             }
+            if (_dataDir is not null)
+            {
+                game.UseDataDir(_dataDir);
+            }
             AddChild(game);
+            MountBoard(game);
         }
 
         _wall.Start();
@@ -114,6 +140,76 @@ public partial class Main : Node2D
         GD.Print(string.Create(CultureInfo.InvariantCulture,
             $"SMOKE PASS frames={_frames} sim_s={_simSeconds:F3} wall_ms={_wall.ElapsedMilliseconds}"));
         GetTree().Quit(0);
+    }
+
+    /// <summary>
+    /// Puts the leaderboard where the booth needs it: its own native window on the second screen (unfocusable, so the
+    /// mouse and keys stay with the game), else drawn inside the play window between runs (F2 single-screen mode).
+    /// Same process, same store: the board updates the instant a run is saved, with no network and no IPC.
+    /// </summary>
+    private void MountBoard(GameView game)
+    {
+        var board = new LeaderboardView { Name = "Leaderboard" };
+        board.Bind(game);
+        board.CaptureTo(_captureDir);
+        var headless = DisplayServer.GetName() == "headless";
+        var screens = DisplayServer.GetScreenCount();
+        var playScreen = GetWindow().CurrentScreen;
+        if (_booth && !_windowed && !headless)
+        {
+            GetWindow().Mode = Window.ModeEnum.Fullscreen;
+        }
+        var second = _single || headless ? -1
+            : _secondScreen >= 0 ? (_secondScreen < screens ? _secondScreen : -1)
+            : _secondScreen == -2 && screens >= 2 ? Enumerable.Range(0, screens).First(i => i != playScreen)
+            : -1;
+        if (_secondScreen >= screens)
+        {
+            GD.Print($"BOARD second screen {_secondScreen} not present (screens={screens}): single-screen mode");
+        }
+        if (headless)
+        {
+            // no display: the board still runs (reads the store, animates) so the loop proof exercises it
+            board.Visible = false;
+            AddChild(board);
+            GD.Print("BOARD mode=headless");
+            return;
+        }
+        if (second < 0)
+        {
+            var layer = new CanvasLayer { Layer = 5, Name = "InlineBoard" };
+            AddChild(layer);
+            board.SingleScreen = true;
+            layer.AddChild(board);
+            game.InlineBoard = board;
+            GD.Print($"BOARD mode=single-screen screens={screens} (F2 toggles it between runs)");
+            return;
+        }
+        GetTree().Root.GuiEmbedSubwindows = false;
+        var origin = DisplayServer.ScreenGetPosition(second);
+        var size = DisplayServer.ScreenGetSize(second);
+        var window = new Window
+        {
+            Title = "GLANCE leaderboard",
+            Unfocusable = true,
+            Transient = false,
+            ContentScaleSize = new Vector2I(1920, 1080),
+            ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems,
+            ContentScaleAspect = Window.ContentScaleAspectEnum.Keep,
+            Size = _booth && !_windowed ? size : _captureDir is not null ? new Vector2I(1920, 1080) : new Vector2I(960, 540),
+            Position = origin + (_booth && !_windowed ? Vector2I.Zero : new Vector2I(40, 60)),
+        };
+        window.CloseRequested += () => GD.Print("BOARD close ignored (operator quits with Ctrl+Shift+Q)");
+        window.AddChild(board);
+        AddChild(window);
+        window.Show();
+        if (_booth && !_windowed)
+        {
+            window.CurrentScreen = second;
+            window.Mode = Window.ModeEnum.Fullscreen;
+        }
+        game.SecondScreen = second;
+        GD.Print($"BOARD mode=second-window screen={second} of {screens} native_id={window.GetWindowId()} embedded={window.IsEmbedded()} unfocusable={window.Unfocusable}");
     }
 
     private void OpenSecondWindow()
