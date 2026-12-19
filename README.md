@@ -1,7 +1,8 @@
 # GLANCE
 
-A 60-second booth game that trains peripheral awareness — noticing what happens at the edge of the screen —
-with a local live leaderboard on a second screen that needs no network. Original IP, built in Godot 4 with C#.
+A 60-second booth game about noticing what happens at the edge of the screen: keep your cursor in a drifting
+ring, click when amber flashes in the periphery, and get a Field Map of which corner you noticed least.
+A second-screen local leaderboard is planned. Original IP, built in Godot 4 with C#.
 
 > **Status: in development.** Built so far: the core (seeded stimulus schedule, shared staircase, scoring,
 > the evidence-gated corner finding, the session loop) and a playable single-screen game: attract, 3-2-1, the

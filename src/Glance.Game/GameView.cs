@@ -27,6 +27,17 @@ public partial class GameView : Node2D
     private string? _deltaLine;
     private FieldMapPainter? _painter;
     private FieldMapPainter? _ghost;
+    private FieldMapPainter _exampleGhost = null!;
+    private const ulong ExampleSeed = 20261227;
+
+    // attract-screen demo flares only use spots clear of the title, instruction and CLICK TO START text
+    private static readonly int[] DemoSpots = Enumerable.Range(0, 24).Where(i =>
+    {
+        var q = Geometry.Location(i);
+        var inTextBand = q.Y is > 220 and < 600 && Math.Abs(q.X - 960) < 560;
+        var onStart = q.Y > 820 && Math.Abs(q.X - 960) < 300;
+        return !inTextBand && !onStart;
+    }).ToArray();
     private long _resultAtMs;
     private double _refreshHz = 60;
     private int _ringTicksFed;
@@ -82,6 +93,7 @@ public partial class GameView : Node2D
         var day = DateTime.Now.ToString("yyyyMMdd", Inv);
         _deck = new CallsignDeck(ulong.Parse(day, Inv));
         _session = new SessionStateMachine(NextSeed, _refreshHz);
+        _exampleGhost = new FieldMapPainter(Scorer.Score(BotPlayer.Demo(ExampleSeed, BotProfile.BlindLowerRight, _refreshHz)));
         _session.StateChanged += OnStateChanged;
         _session.RunFinished += OnRunFinished;
         _session.RunAborted += () => GD.Print($"RUN ABORTED idle t={NowMs()}");
@@ -397,7 +409,8 @@ public partial class GameView : Node2D
 
     private void DrawAttract(long now)
     {
-        _ghost?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.16f, showNumerals: false);
+        // behind the title: today's best Field Map, or (before anyone has played) an example from a seeded bot run
+        (_ghost ?? _exampleGhost).Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.2f, showNumerals: false);
         var t = (now - _attractSinceMs) / 1000f;
         Text(_display, "GLANCE", new Vector2(0, 360), 150, Tokens.Ink, 1920);
         Text(_body, "Keep your cursor in the ring. Click when amber flashes.", new Vector2(0, 470), 34, Tokens.Ink, 1920);
@@ -405,14 +418,20 @@ public partial class GameView : Node2D
 
         // a live demonstration of the task: the ring drifts and one amber flare blinks at the edge
         var demo = Geometry.RingCenter(t, [0.3, 1.9, 4.1, 2.2]);
-        var rc = new Vector2(960 + (0.5f * ((float)demo.X - 960)), 712 + (0.5f * ((float)demo.Y - 540)));
+        var rc = new Vector2(960 + (0.25f * ((float)demo.X - 960)), 712 + (0.25f * ((float)demo.Y - 540)));
         DrawArc(rc, (float)Constants.RingRadius, 0, Mathf.Tau, 64, Tokens.Ink.WithAlpha(0.85f), 3f, true);
-        var cycle = t % 2.4f;
-        if (cycle < 0.18f)
+        // every 1.8 s a flare blinks at the edge and is "caught": the whole task in one loop
+        var phase = (t + 0.7f) % 1.8f;
+        var p = Geometry.Location(DemoSpots[(int)((t + 0.7f) / 1.8f) * 5 % DemoSpots.Length]);
+        var fp = new Vector2((float)p.X, (float)p.Y);
+        if (phase < 0.32f)
         {
-            var loc = (int)(t / 2.4f) * 5 % 24;
-            var p = Geometry.Location(loc);
-            DrawFlare(new Vector2((float)p.X, (float)p.Y), (float)Constants.FlareRadiusPolar, (float)Run.FlareAlpha(cycle * 1000, 120));
+            DrawFlare(fp, (float)Constants.FlareRadiusPolar, (float)Run.FlareAlpha(phase * 1000, 320));
+        }
+        if (phase is >= 0.2f and < 0.65f)
+        {
+            var k = (phase - 0.2f) / 0.45f;
+            DrawArc(fp, (float)Constants.FlareRadiusPolar + (k * 30f), 0, Mathf.Tau, 40, Tokens.After.WithAlpha((1f - k) * 0.8f), 2.5f, true);
         }
 
         var pulse = 0.8f + (0.2f * Mathf.Sin(t * 3.2f));
@@ -423,6 +442,7 @@ public partial class GameView : Node2D
             : $"Today's best  {best.Result.Score}  ·  {best.Callsign}";
         Text(_data, line, new Vector2(0, 980), 26, Tokens.Muted, 1920);
         Text(_body, "made for the Cloud9 x JetBrains hackathon", new Vector2(0, 1050), 18, Tokens.Muted.WithAlpha(0.7f), 1920);
+        Text(_body, _ghost is null ? "behind: an example Field Map from a seeded bot run" : "behind: today's best Field Map", new Vector2(40, 1050), 18, Tokens.Muted.WithAlpha(0.6f), 600, HorizontalAlignment.Left);
     }
 
     private void DrawCountdown()
@@ -563,10 +583,10 @@ public partial class GameView : Node2D
         var sentenceAlpha = Mathf.Clamp((t - p.BloomEndMs) / 400f, 0f, 1f);
         var f = r.Finding;
         var sentence = f.Sentence() + ".";
-        var col = f.Kind == FindingKind.Named ? Tokens.Alert : Tokens.Ink;
-        DrawMultilineString(_body, new Vector2(MapArea.Position.X, 962), sentence, HorizontalAlignment.Left, MapArea.Size.X, 32, 2, col.WithAlpha(sentenceAlpha));
+        // the headline carries the red; the counted sentence is the explanation, in ink
+        DrawMultilineString(_body, new Vector2(MapArea.Position.X, 962), sentence, HorizontalAlignment.Left, MapArea.Size.X, 32, 2, Tokens.Ink.WithAlpha(sentenceAlpha));
         Text(_data, $"{BriefestCatch(r)}   ·   minimap {r.Minimap.Hits} of {r.Minimap.Shown}", new Vector2(MapArea.Position.X, 1012), 22, Tokens.Muted.WithAlpha(sentenceAlpha), MapArea.Size.X, HorizontalAlignment.Left);
-        Text(_body, "A game, not a medical test.", new Vector2(MapArea.Position.X, 1056), 18, Tokens.Muted, 600, HorizontalAlignment.Left);
+        Text(_body, "A game, not a medical test.", new Vector2(MapArea.Position.X, 1058), 22, Tokens.Muted, 600, HorizontalAlignment.Left);
 
         // right column: callsign, score (or stamp), edge speed, reliability box
         var x = RightColumnX;
@@ -583,8 +603,11 @@ public partial class GameView : Node2D
         }
         else if (!r.Ranked)
         {
-            var stamp = r.Stamp == Stamp.Unreliable ? "UNRELIABLE — too many false alarms" : "RING LOST";
-            DrawMultilineString(_display, new Vector2(x, 300), stamp, HorizontalAlignment.Left, w, 52, 2, Tokens.Alert);
+            var (stamp, why) = r.Stamp == Stamp.Unreliable
+                ? ("UNRELIABLE", "too many false alarms to rank")
+                : ("RING LOST", "cursor outside the ring half the run");
+            Text(_display, stamp, new Vector2(x, 316), 64, Tokens.Alert, w, HorizontalAlignment.Left);
+            Text(_body, why, new Vector2(x, 360), 24, Tokens.Muted, w, HorizontalAlignment.Left);
         }
         var edge = Mathf.RoundToInt(Mathf.Lerp(450f, r.EdgeSpeedMs, FieldMapPainter.Ease(u)));
         if (u > 0 && r.Ranked)

@@ -157,8 +157,9 @@ public sealed class FieldMapPainter
             var r = mini ? SpotRadius * 0.6f : SpotRadius;
             var since = tMs - _revealAtMs[loc];
             var lit = _result.BestMs[loc] is not null && since >= 0;
-            // once a corner is named, everything outside it steps back
-            var dim = named is { } nq && Geometry.CornerOf(loc) != nq ? Mathf.Lerp(1f, 0.4f, settle) : 1f;
+            // once a corner is named, everything outside it steps back; caught spots stay clearly amber,
+            // so missed (grey) remains the only low-contrast mark on the map
+            var dim = named is { } nq && Geometry.CornerOf(loc) != nq ? Mathf.Lerp(1f, lit ? 0.62f : 0.4f, settle) : 1f;
             var a = alpha * dim;
             if (lit)
             {
@@ -207,6 +208,18 @@ public sealed class FieldMapPainter
             var hc = named is not null ? Tokens.Alert : _result.Finding.Kind == FindingKind.EvenField ? Tokens.Ink : Tokens.Muted;
             var ha = alpha * Mathf.Clamp((tMs - BloomEndMs + 150) / 350f, 0f, 1f);
             ci.DrawString(display, area.Position + new Vector2(24, 68), head, HorizontalAlignment.Left, area.Size.X * 0.6f, 56, hc.WithAlpha(ha));
+        }
+        if (display is not null && showNumerals)
+        {
+            // the legend: what a spot and its number mean, so nobody reads "83" as a reaction time
+            var la = alpha * Mathf.Clamp((tMs - BloomEndMs + 150) / 350f, 0f, 1f);
+            var x0 = area.End.X - 24 - 540;
+            var y0 = area.Position.Y + 40;
+            ci.DrawCircle(new Vector2(x0 + 8, y0 - 6), 8, Tokens.After.WithAlpha(la), true, -1, true);
+            ci.DrawString(font, new Vector2(x0 + 26, y0), "caught  ·  number = briefest flare caught (ms)", HorizontalAlignment.Left, 520, 18, Tokens.Muted.WithAlpha(la));
+            ci.DrawCircle(new Vector2(x0 + 8, y0 + 22), 8, Tokens.Before.WithAlpha(la), false, 2f, true);
+            ci.DrawCircle(new Vector2(x0 + 8, y0 + 22), 2.8f, Tokens.Before.WithAlpha(la), true, -1, true);
+            ci.DrawString(font, new Vector2(x0 + 26, y0 + 28), "missed  ·  ring label = caught/shown on that ring", HorizontalAlignment.Left, 540, 18, Tokens.Muted.WithAlpha(la));
         }
         if (stamp is not null)
         {
