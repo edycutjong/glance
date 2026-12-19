@@ -1,0 +1,82 @@
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:01.55
+STORE dir=<tmp> today=0 ranked=0 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+BOARD mode=headless
+STATE Attract->Countdown t=1500
+STATE Countdown->Playing t=4516
+STATE Playing->Result t=64516
+SAVED id=01MA8A01X135MJPQP75AD1RGYA callsign=ZESTY-MESA ranked=True today=1
+RUN seed=20261226 score=487 stamp=None det=0.3014 fix=0.8303 fa=0 ring_losses=2 edge_ms=172 caught=25/36 finding="Even field this run: no corner stood out (3 · 7 · 7 · 5 of 8 flares each)" minimap=3/4
+BOT MATCH session=1
+STATE Result->Attract t=80500
+STATE Attract->Countdown t=82000
+STATE Countdown->Playing t=85000
+STATE Playing->Result t=145000
+SAVED id=01MA8A020336M1RM76H2QWZD5R callsign=POLAR-COMET ranked=True today=2
+RUN seed=20261227 score=499 stamp=None det=0.3015 fix=0.8647 fa=0 ring_losses=2 edge_ms=155 caught=25/36 finding="This run, lower right was your least-noticed corner: 3 of 8 flares there, 21 of 24 elsewhere" minimap=1/4
+BOT MATCH session=2
+STATE Result->Attract t=161016
+STATE Attract->Countdown t=162516
+STATE Countdown->Playing t=165516
+STATE Playing->Result t=225516
+SAVED id=01MA8A021W02NFYRSX1X6T0C0Y callsign=TIDY-QUAIL ranked=True today=3
+RUN seed=20261228 score=474 stamp=None det=0.2909 fix=0.8150 fa=0 ring_losses=2 edge_ms=237 caught=26/36 finding="Even field this run: no corner stood out (4 · 5 · 6 · 7 of 8 flares each)" minimap=4/4
+BOT MATCH session=3
+STATE Result->Attract t=241516
+STATE Attract->Countdown t=243016
+STATE Countdown->Playing t=246016
+STATE Playing->Result t=306016
+SAVED id=01MA8A023P0X41MWRQQC7P8THC callsign=WISE-DUNE ranked=True today=4
+RUN seed=20261229 score=436 stamp=None det=0.2193 fix=0.8394 fa=0 ring_losses=4 edge_ms=229 caught=26/36 finding="This run, lower right was your least-noticed corner: 1 of 8 flares there, 21 of 24 elsewhere" minimap=4/4
+BOT MATCH session=4
+STATE Result->Attract t=322016
+STATE Attract->Countdown t=323516
+STATE Countdown->Playing t=326516
+STATE Playing->Result t=386516
+SAVED id=01MA8A025AA9AMHBCMZBB643BZ callsign=PLUCKY-PEBBLE ranked=True today=5
+RUN seed=20261230 score=436 stamp=None det=0.2237 fix=0.8303 fa=0 ring_losses=2 edge_ms=246 caught=26/36 finding="Even field this run: no corner stood out (3 · 5 · 7 · 7 of 8 flares each)" minimap=4/4
+BOT MATCH session=5
+STATE Result->Attract t=402516
+STATE Attract->Countdown t=404016
+STATE Countdown->Playing t=407016
+STATE Playing->Result t=467016
+SAVED id=01MA8A026XX0QZ08BZQE9MFV9S callsign=RAPID-NEBULA ranked=True today=6
+RUN seed=20261231 score=488 stamp=None det=0.2753 fix=0.8817 fa=0 ring_losses=1 edge_ms=237 caught=26/36 finding="This run, lower right was your least-noticed corner: 1 of 8 flares there, 21 of 24 elsewhere" minimap=4/4
+BOT MATCH session=6
+STATE Result->Attract t=483016
+STATE Attract->Countdown t=484516
+STATE Countdown->Playing t=487516
+STATE Playing->Result t=547516
+SAVED id=01MA8A028KY5QD8ZR7087G3AR2 callsign=SILVER-IBIS ranked=True today=7
+RUN seed=20261232 score=429 stamp=None det=0.1973 fix=0.8589 fa=0 ring_losses=1 edge_ms=318 caught=26/36 finding="This run, lower right was your least-noticed corner: 1 of 8 flares there, 21 of 24 elsewhere" minimap=4/4
+BOT MATCH session=7
+STATE Result->Attract t=563516
+STATE Attract->Countdown t=565016
+STATE Countdown->Playing t=568016
+STATE Playing->Result t=628016
+SAVED id=01MA8A02AA92M2BAB3TCJW1PJ1 callsign=WILD-FOX ranked=True today=8
+RUN seed=20261233 score=516 stamp=None det=0.3493 fix=0.8264 fa=0 ring_losses=3 edge_ms=198 caught=26/36 finding="Even field this run: no corner stood out (4 · 6 · 6 · 7 of 8 flares each)" minimap=3/4
+BOT MATCH session=8
+STATE Result->Attract t=644016
+STATE Attract->Countdown t=645516
+STATE Countdown->Playing t=648516
+STATE Playing->Result t=708516
+SAVED id=01MA8A02C0KV3B899TJ2XF56MK callsign=CLEAR-VALLEY ranked=True today=9
+RUN seed=20261234 score=502 stamp=None det=0.2922 fix=0.8917 fa=0 ring_losses=1 edge_ms=175 caught=26/36 finding="Even field this run: no corner stood out (5 · 5 · 7 · 5 of 8 flares each)" minimap=4/4
+BOT MATCH session=9
+STATE Result->Attract t=724516
+STATE Attract->Countdown t=726016
+STATE Countdown->Playing t=729016
+STATE Playing->Result t=789016
+SAVED id=01MA8A02E4PQ1SD5ESEZM49HHT callsign=GLAD-ASTER ranked=True today=10
+RUN seed=20261235 score=455 stamp=None det=0.2478 fix=0.8411 fa=0 ring_losses=3 edge_ms=213 caught=25/36 finding="This run, lower right was your least-noticed corner: 3 of 8 flares there, 20 of 24 elsewhere" minimap=2/4
+BOT MATCH session=10
+STATE Result->Attract t=805016
+LOOP PASS sessions=10 mismatches=0 back_in_attract=true live_run=False
+loop: session 1 == bench/demo-run.json (seed 20261226, score 487)
+KEYS PASS F1_overlay=ok CtrlShift1_overlay_off=ok F6_reduced_motion=ok F5_mute=ok CtrlShift5_unmute=ok F4_csv=ok F3_once_keeps_day=ok F3_twice_archives=ok F2_second_screen_noop=ok csv_before=1
+loop: OK (10 sessions)

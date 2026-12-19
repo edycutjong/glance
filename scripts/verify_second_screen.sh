@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 GB="$(scripts/godot-bin.sh)"
 OUT="${1:-bench/second-screen-check.txt}"
 : > "$OUT"
-echo "second-screen check $(date -u +%FT%TZ) commit=$(git rev-parse --short HEAD)" | tee -a "$OUT"
+echo "second-screen check $(date -u +%FT%TZ) commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)" | tee -a "$OUT"
 fail=0
 run_case() { # name expect-regex args...
   local name="$1" want="$2"; shift 2
@@ -22,7 +22,9 @@ run_case() { # name expect-regex args...
 }
 run_case "--single"            'mode=single-screen'                       --single
 run_case "--second-screen 7"   'not present.*single-screen'               --second-screen 7
-run_case "--second-screen 1"   'mode=(second-window screen=1|single-screen)' --second-screen 1
+SCREENS=$(grep -o "screens=[0-9]*" "$OUT" | head -1 | cut -d= -f2); SCREENS=${SCREENS:-1}
+if (( SCREENS >= 2 )); then WANT1='mode=second-window screen=1'; else WANT1='single-screen'; fi
+run_case "--second-screen 1"   "$WANT1" --second-screen 1
 run_case "(no flag, auto)"     'mode=(second-window|single-screen)'
 # F2 in single-screen mode really flips the board (key self-test through Godot's input pipeline, windowed)
 K=$(mktemp -d); KL=$(mktemp)

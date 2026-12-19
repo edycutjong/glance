@@ -1,0 +1,4 @@
+Test run for /Users/edycu/Hackathon/devpost/devpost-cloud9/glance/build/tests/Glance.Core.Tests/bin/Debug/net10.0/Glance.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:   238, Skipped:     0, Total:   238, Duration: 3 s - Glance.Core.Tests.dll (net10.0)

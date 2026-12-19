@@ -12,7 +12,7 @@ OUT="${1:-bench/export-check.txt}"
 : > "$OUT"
 say() { echo "$@" | tee -a "$OUT"; }
 fail=0
-say "export check $(date -u +%FT%TZ) commit=$(git rev-parse --short HEAD) godot=$("$(scripts/godot-bin.sh)" --version | head -1)"
+say "export check $(date -u +%FT%TZ) commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown) godot=$("$(scripts/godot-bin.sh)" --version | head -1)"
 WANT=$(python3 -c 'import json;print(json.load(open("bench/demo-run.json"))["score"])')
 
 # macOS
@@ -22,6 +22,11 @@ n=$(unzip -l dist/macos/GLANCE.zip | grep -cE 'libcoreclr|libhostfxr|System\.Pri
 say "macOS: zip $(du -h dist/macos/GLANCE.zip | cut -f1), runtime+assembly entries (coreclr/hostfxr/CoreLib/Glance.*): $n"
 LOG=$(env -u DOTNET_ROOT PATH=/usr/bin:/bin timeout 180 "$T/GLANCE.app/Contents/MacOS/GLANCE" --headless --fixed-fps 60 -- --bot blind-lower-right --demo-seed 20261226 --sessions 1 --data-dir "$D" 2>&1)
 if echo "$LOG" | grep -q '^LOOP PASS' && echo "$LOG" | grep -q "score=$WANT "; then say "macOS: PASS exported app ran 1 bot session headless, score=$WANT, BOT MATCH, LOOP PASS (this Mac has the .NET SDK installed; a Mac without it is untested)"; else say "macOS: FAIL"; echo "$LOG" | tail -5 | tee -a "$OUT"; fail=1; fi
+
+# macOS again, WINDOWED: a real window and the renderer, fixed 1/60 s steps (so it finishes in seconds, not in 70 s of real time)
+D2=$(mktemp -d)
+LOGW=$(env -u DOTNET_ROOT PATH=/usr/bin:/bin timeout 180 "$T/GLANCE.app/Contents/MacOS/GLANCE" --fixed-fps 60 -- --windowed --single --bot blind-lower-right --demo-seed 20261226 --sessions 1 --data-dir "$D2" 2>&1)
+if echo "$LOGW" | grep -q '^LOOP PASS' && echo "$LOGW" | grep -q "score=$WANT " && echo "$LOGW" | grep -q 'headless=False'; then say "macOS windowed: PASS exported app opened a real window ($(echo "$LOGW" | grep -o 'OpenGL API[^-]*' | head -1)), 1 bot session at fixed 1/60 s steps, score=$WANT, LOOP PASS (not a human-input run)"; else say "macOS windowed: FAIL"; echo "$LOGW" | tail -5 | tee -a "$OUT"; fail=1; fi
 
 # Windows (layout only)
 W=dist/windows/data_Glance.Game_windows_x86_64
