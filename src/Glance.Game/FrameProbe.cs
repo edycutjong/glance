@@ -17,8 +17,9 @@ public sealed partial class FrameProbe : Node
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private readonly string _path;
-    private readonly StringBuilder _csv = new("frame,interval_ms,work_ms,render_cpu_ms,state\n");
-    private readonly List<double> _work = [];
+    // streamed to disk and preallocated (about 2.5 M frames = 6 h at 120 fps): a long soak must not measure the probe's own growth as the game's heap
+    private StreamWriter? _out;
+    private readonly List<double> _work = new(2_500_000);
     private readonly List<Rid> _viewports = [];
     private Func<string>? _state;
     private double _refreshHz = 60;
@@ -49,6 +50,8 @@ public sealed partial class FrameProbe : Node
 
     public override void _Ready()
     {
+        _out = new StreamWriter(_path, false, new UTF8Encoding(false), 1 << 16);
+        _out.Write("frame,interval_ms,work_ms,render_cpu_ms,state\n");
         var slowest = 600.0;
         for (var i = 0; i < DisplayServer.GetScreenCount(); i++)
         {
@@ -85,7 +88,7 @@ public sealed partial class FrameProbe : Node
         {
             _missed++;
         }
-        _csv.Append(string.Create(Inv, $"{_frame},{interval:0.000},{work:0.000},{cpu:0.000},{_state?.Invoke() ?? ""}\n"));
+        _out?.Write(string.Create(Inv, $"{_frame},{interval:0.000},{work:0.000},{cpu:0.000},{_state?.Invoke() ?? ""}\n"));
     }
 
     public override void _ExitTree()
@@ -95,7 +98,8 @@ public sealed partial class FrameProbe : Node
             return;
         }
         RenderingServer.FramePostDraw -= OnPostDraw;
-        File.WriteAllText(_path, _csv.ToString());
+        _out?.Dispose();
+        _out = null;
         GD.Print(Summary());
     }
 
