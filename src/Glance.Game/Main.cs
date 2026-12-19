@@ -94,6 +94,10 @@ public partial class Main : Node2D
             }
         }
 
+        if (OS.HasFeature("template") && !_windowed && _mode == Mode.Interactive)
+        {
+            _booth = true; // an exported build double-clicked by a tester or a booth operator starts as the kiosk
+        }
         GD.Print($"GLANCE mode={_mode} headless={DisplayServer.GetName() == "headless"} display={DisplayServer.GetName()}");
         if (_mode == Mode.SpikeWindows)
         {

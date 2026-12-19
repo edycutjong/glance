@@ -2,7 +2,8 @@
 # Builds what the human hands to playtesters, after proving it: core tests, the scene loop proof, then the macOS
 # export if the templates are installed. Either way it writes a double-clickable launcher,
 # dist/playtest/GLANCE-playtest.command, that starts the booth (play screen + leaderboard) with a playtest-only
-# leaderboard in ~/GLANCE-playtest (so playtest scores never mix with booth or dev scores).
+# leaderboard in ~/GLANCE-playtest (so playtest scores never mix with booth or dev scores). The playtest protocol uses
+# one normal monitor, so the launcher passes --single (the board shows between runs); booths use booth-run.sh.
 # After a session:  dotnet run --project src/Glance.Soak -- --playtest-report ~/GLANCE-playtest [--day YYYY-MM-DD]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,10 +18,10 @@ if [[ $EXPORT -eq 0 ]]; then
   APP="$(ls -d dist/playtest/*.app | head -1)"
   BIN="$ROOT/$APP/Contents/MacOS/$(basename "$APP" .app)"
   echo "playtest: exported app $APP"
-  LAUNCH="GLANCE_BIN=\"$BIN\" \"$ROOT/scripts/booth-run.sh\" --data-dir \"\$HOME/GLANCE-playtest\""
+  LAUNCH="GLANCE_BIN=\"$BIN\" \"$ROOT/scripts/booth-run.sh\" --single --data-dir \"\$HOME/GLANCE-playtest\""
 else
   echo "playtest: no export (see dist/playtest/export.log: $(head -1 dist/playtest/export.log)); the launcher runs the game from source on this Mac (Godot .NET + .NET SDK are installed here)"
-  LAUNCH="\"$ROOT/scripts/booth-run.sh\" --data-dir \"\$HOME/GLANCE-playtest\""
+  LAUNCH="\"$ROOT/scripts/booth-run.sh\" --single --data-dir \"\$HOME/GLANCE-playtest\""
 fi
 cat >dist/playtest/GLANCE-playtest.command <<CMD
 #!/usr/bin/env bash
@@ -29,5 +30,9 @@ cat >dist/playtest/GLANCE-playtest.command <<CMD
 $LAUNCH
 CMD
 chmod +x dist/playtest/GLANCE-playtest.command
+if [[ $EXPORT -eq 0 ]]; then
+  (cd dist/playtest && rm -f GLANCE-playtest-macos.zip && zip -qry GLANCE-playtest-macos.zip "$(basename "$APP")" GLANCE-playtest.command)
+  echo "playtest: handout zip $ROOT/dist/playtest/GLANCE-playtest-macos.zip (the app alone also starts in kiosk mode)"
+fi
 echo "playtest: launcher $ROOT/dist/playtest/GLANCE-playtest.command"
 echo "playtest: report  dotnet run --project src/Glance.Soak -- --playtest-report ~/GLANCE-playtest"
