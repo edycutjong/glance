@@ -79,10 +79,11 @@ public sealed class FieldMapPainter
 
     /// <summary>
     /// Draw the map. <paramref name="tMs"/> is time since the bloom began (use a large value for a settled map).
+    /// <paramref name="inset"/> = false leaves out the minimap box and its spots (ghost maps behind other content).
     /// <paramref name="display"/> and <paramref name="stamp"/> add the in-panel headline and the attribution line,
     /// so a cropped screenshot still says what it is and whose run it was.
     /// </summary>
-    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true, Font? display = null, string? stamp = null)
+    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true, Font? display = null, string? stamp = null, bool inset = true)
     {
         var sx = area.Size.X / (float)Constants.CanvasWidth;
         var sy = area.Size.Y / (float)Constants.CanvasHeight;
@@ -143,7 +144,10 @@ public sealed class FieldMapPainter
         ci.DrawArc(c, (float)Constants.RingRadius * sx, 0, Mathf.Tau, 48, Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f, true);
         ci.DrawLine(c - new Vector2(6, 0), c + new Vector2(6, 0), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
         ci.DrawLine(c - new Vector2(0, 6), c + new Vector2(0, 6), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
-        ci.DrawRect(mm, Tokens.Muted.WithAlpha(0.55f * alpha), false, 1.5f);
+        if (inset)
+        {
+            ci.DrawRect(mm, Tokens.Muted.WithAlpha(0.55f * alpha), false, 1.5f);
+        }
 
         // the named corner's red-ink bracket draws in after the bloom
         if (named is { } bracket && settle > 0 && showNumerals)
@@ -155,6 +159,10 @@ public sealed class FieldMapPainter
         {
             var p = MapPoint(area, loc);
             var mini = Geometry.IsMinimap(loc);
+            if (mini && !inset)
+            {
+                continue; // a ghost behind other content: the inset box would read as a stray rectangle
+            }
             var r = mini ? SpotRadius * 0.6f : SpotRadius;
             var since = tMs - _revealAtMs[loc];
             var lit = _result.BestMs[loc] is not null && since >= 0;

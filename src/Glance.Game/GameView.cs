@@ -748,22 +748,31 @@ public partial class GameView : Node2D, IBoardFeed
             return;
         }
         var next = _deck.Draw();
-        try
+        var renamed = 0;
+        foreach (var id in _sittingRunIds)
         {
-            foreach (var id in _sittingRunIds)
+            try
             {
                 _store.RerollCallsign(id, next); // every run of this sitting: one player, one name on the board
+                renamed++;
             }
-            _rerollUsed = true;
-            _callsign = next;
-            Log("REROLL " + next);
-            RefreshBoard();
+            catch (Exception ex) when (ex is IOException or ArgumentException)
+            {
+                // e.g. a sitting that crossed midnight: yesterday's run is not in today's file; rename the rest
+                Log("REROLL skipped " + id + ": " + ex.Message);
+            }
         }
-        catch (Exception ex) when (ex is IOException or ArgumentException)
+        if (renamed == 0)
         {
-            Toast("could not change the name: " + ex.Message);
+            Toast("could not change the name");
+            return;
         }
+        _rerollUsed = true;
+        _callsign = next;
+        Log(string.Create(Inv, $"REROLL {next} runs={renamed}"));
+        RefreshBoard();
     }
+
 
     private void MaybeCapture(long now)
     {
