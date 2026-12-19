@@ -341,7 +341,8 @@ public partial class GameView : Node2D, IBoardFeed
         if (InlineBoard is not null)
         {
             // single-screen booths: the board only between runs, never during play (ui.md)
-            InlineBoard.Visible = _inlineWanted && _session.State == SessionState.Attract;
+            // and not before today's first score: until then the attract screen (sentence + live demo) teaches the task
+            InlineBoard.Visible = _inlineWanted && _session.State == SessionState.Attract && (_store?.TodayCount ?? 0) > 0;
         }
         MaybeCapture(now);
         _pulses.RemoveAll(p => now - p.AtMs > 420);
@@ -404,6 +405,10 @@ public partial class GameView : Node2D, IBoardFeed
                 if (_session.State == SessionState.Playing)
                 {
                     FeedRingTicks(now, InsideRing());
+                }
+                else if (_session.State == SessionState.Attract)
+                {
+                    Log(string.Create(Inv, $"START click at {mb.Position.X:0},{mb.Position.Y:0} device={mb.Device} t={now}"));
                 }
                 Feedback(_session.Click(now), now);
                 break;

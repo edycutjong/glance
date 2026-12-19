@@ -226,7 +226,10 @@ public partial class LeaderboardView : Node2D
         {
             var y = RowY(i);
             Text(_data, (i + 1).ToString(Inv), new Vector2(TableLeft, y + 50), 34, Tokens.Rule.Lightened(0.15f), 100, HorizontalAlignment.Left);
-            Text(_data, "—", new Vector2(TableLeft + 120, y + 50), 34, Tokens.Rule.Lightened(0.15f), 200, HorizontalAlignment.Left);
+            if (_rows.Count > 0)
+            {
+                Text(_data, "—", new Vector2(TableLeft + 120, y + 50), 34, Tokens.Rule.Lightened(0.15f), 200, HorizontalAlignment.Left);
+            }
         }
         if (_rows.Count == 0)
         {
@@ -315,14 +318,17 @@ public partial class LeaderboardView : Node2D
         }
         else
         {
-            Text(_body, "Nobody. You're next:", new Vector2(PanelLeft, 722), 40, Tokens.Ink, w, HorizontalAlignment.Left);
             if (SingleScreen)
             {
+                // this board replaces the attract screen, so it carries the attract's one instruction sentence
+                Text(_body, "Keep your cursor in the ring.", new Vector2(PanelLeft, 706), 34, Tokens.Ink, w, HorizontalAlignment.Left);
+                Text(_body, "Click when amber flashes.", new Vector2(PanelLeft, 750), 34, Tokens.Ink, w, HorizontalAlignment.Left);
                 var pulse = reduced ? 1f : 0.8f + (0.2f * Mathf.Sin(now / 310f));
-                Text(_display, "CLICK TO START", new Vector2(PanelLeft, 790), 52, Tokens.After.WithAlpha(pulse), w, HorizontalAlignment.Left);
+                Text(_display, "CLICK TO START", new Vector2(PanelLeft, 828), 52, Tokens.After.WithAlpha(pulse), w, HorizontalAlignment.Left);
             }
             else
             {
+                Text(_body, "Nobody. You're next:", new Vector2(PanelLeft, 722), 40, Tokens.Ink, w, HorizontalAlignment.Left);
                 Text(_body, "click the other screen to start.", new Vector2(PanelLeft, 770), 32, Tokens.Muted, w, HorizontalAlignment.Left);
             }
         }
