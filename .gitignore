@@ -40,3 +40,7 @@ AGENTS.md
 .claude/
 specs/
 node_modules/
+
+# python bytecode (scripts/)
+__pycache__/
+*.pyc
