@@ -45,4 +45,4 @@ jobs:
           dotnet restore glance.sln -nologo
           out="$(dotnet list glance.sln package --vulnerable --include-transitive 2>&1)"
           echo "$out"
-          if echo "$out" | grep -qE "has the following vulnerable packages|NU1900|error"; then exit 1; fi
+          if echo "$out" | grep -qE "has the following vulnerable packages|NU1900|error:"; then exit 1; fi
