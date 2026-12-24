@@ -245,9 +245,13 @@ public partial class LeaderboardView : Node2D
         var now = Now();
         var reduced = _feed.ReducedMotion;
         DrawRect(new Rect2(0, 0, 1920, 1080), Tokens.Bg);
-        // the day's best map, faint, behind everything (a static ghost from the stored trace, not a replay)
+        // the day's best map, faint, behind everything (a static ghost from the stored trace, not a replay);
+        // it fades out while the stage is open, so the only map on screen then is the live or just-in one
         var sk = FieldMapPainter.Ease(_stageK);
-        _feed.BestMap?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.09f, showNumerals: false, inset: false, clear: TableClear(sk)); // faint, and never under a row's text
+        if (sk < 1f)
+        {
+            _feed.BestMap?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.09f * (1f - sk), showNumerals: false, inset: false, clear: TableClear(sk)); // never under a row's text
+        }
 
         DrawRect(new Rect2(0, 0, 1920, 139), Tokens.Bg); // the ghost stays behind the table, never in the header band
         // header
@@ -297,8 +301,8 @@ public partial class LeaderboardView : Node2D
         var label = Tokens.Muted;
         Text(_body, "RANK", new Vector2(TableLeft, 192), 28, label, 120, HorizontalAlignment.Left);
         Text(_body, "CALLSIGN", new Vector2(callX, 192), 28, label, 400, HorizontalAlignment.Left);
+        // compact: the glyph column has no word of its own; a short label 6 px before SCORE read as "LEAST SCORE"
         Text(_body, "LEAST-NOTICED", new Vector2(TableLeft + 500, 192), 28, label.WithAlpha(full), 300, HorizontalAlignment.Left);
-        Text(_body, "LEAST", new Vector2(glyphX - 60, 192), 28, label.WithAlpha(1f - full), 120);
         Text(_body, "SCORE", new Vector2(scoreRight - 220, 192), 28, label, 220, HorizontalAlignment.Right);
         Text(_body, "EDGE SPEED", new Vector2(TableRight - 200, 192), 28, label.WithAlpha(full), 200, HorizontalAlignment.Right);
 
