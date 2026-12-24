@@ -1,17 +1,16 @@
-commit c420b95  ·  2026-12-24T12:19Z
-commit c420b95  ·  2026-12-24T12:19Z
+commit fc11832  ·  2026-12-24T12:37Z
 UI start click -> Countdown PASS
-UI false alarm click at 15950 ms into the run, 0 clicks before it
+UI false alarm click at 20800 ms into the run, 0 clicks before it
 UI false alarm click -> CatchFalseAlarm
-UI catch click -> Hit pulse at 1358,630 r 45
+UI catch click -> Hit pulse at 1125,323 r 45
 UI again click -> Countdown PASS
 UI DONE
 PASS  all 9 frames saved  ·  missing: none
-PASS  start click: attract -> countdown frame  ·  84416 px changed
+PASS  start click: attract -> countdown frame  ·  84475 px changed
 PASS  false alarm: red tick near the ring  ·  60 red-ink px in the ring area
 PASS  false alarm: the game classed the click as a false alarm  ·  outcome CatchFalseAlarm
 PASS  catch: the game classed the click as a hit  ·  outcome Hit
-PASS  catch: the amber pulse ring grows around the caught spot  ·  675 amber px 40-50 px from (1358,630)
+PASS  catch: the amber pulse ring grows around the caught spot  ·  674 amber px 40-50 px from (1125,323)
 PASS  NEW NAME hover changes the button  ·  8331 px of 8400 changed
 PASS  NEW NAME press dims and rings the button in ink, no amber  ·  9589 px changed vs hover · 0 amber px
 PASS  AGAIN hover changes the button  ·  20171 px of 21280 changed
