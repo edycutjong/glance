@@ -22,7 +22,7 @@ Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10. **This Mac was also runni
 | M5 logic CPU | PASS as amended; **FAIL as originally written (3 of 3 final runs)** | whole-session logic is ~0.9 ms of CPU (median 0.86 ms) |
 | M6 frame work | **FAIL (H3: p95 13.97 ms > 12; p99 16.10 PASS; one 564 ms frame)** | measured under heavy machine load; load not shown to be the cause; see below |
 | M7 integrity | PASS (H1 independent recomputation; H2/H3 light check) | |
-| M8 crash recovery | PASS (50/50, >= 7 per stage) + relaunch max 1.50 s over 5 kills (headless engine; a windowed relaunch was not measured) | |
+| M8 crash recovery | PASS (50/50, >= 7 per stage) + relaunch max 1.50 s over 5 kills (headless engine; the soak measured no windowed relaunch. One windowed relaunch was timed later, in the P6 demo take: 2.98 s from kill -9 to the first saved frame, `bench/demo-takes-p6.txt`) | |
 | M9 errors | PASS (H1, H2, H3: 0 errors) | |
 | M10 determinism | PASS (50/50) | H1 |
 | M11 ranked integrity | PASS | H1 |

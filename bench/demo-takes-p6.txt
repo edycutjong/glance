@@ -1,0 +1,40 @@
+# Demo video takes (P6, 2026-12-24): scripts/record-demo.sh, then scripts/demo_edit.py
+Machine: Apple M1 Max, 4.8.stable.mono.official.6b1d9928d, .NET SDK 10.0.405 (build/global.json). Other jobs were running on this Mac (load below).
+Network: every game process ran inside sandbox-exec '(version 1)(allow default)(deny network*)'; at the start of each take a sandboxed curl to https://example.com failed (the script exits otherwise).
+Bots play through the session API (no OS mouse events, no cursor drawn). No human played in these takes.
+
+## main: board pre-filled by --soak 7 --demo-seed 20261219 (headless), then the bot built to miss the lower right, seed 20261227, both windows recorded at a fixed 60 fps
+  PREPOP saved=6 LOOP PASS sessions=7 mismatches=0 back_in_attract=true live_run=False
+  SAVED id=01MAM6NF3G8A0M00HR4MYPBS36 callsign=MELLOW-FINCH ranked=True today=7
+  RUN seed=20261227 score=499 stamp=None det=0.3015 fix=0.8647 fa=0 ring_losses=2 edge_ms=155 caught=25/36 finding="This run, lower right was your least-noticed corner: 3 of 8 flares there, 21 of 24 elsewhere" minimap=1/4
+  LOOP PASS sessions=1 mismatches=0 back_in_attract=true live_run=False
+  MARKS seed=20261227 countdown=89 attract_end=89 playing=270 result=3870 back_in_attract=4829 just_in=4470 busy=3316 busy_amber=10171 offset=0
+
+## hook: amber flare discs found in the recorded play frames from 0.1 s before play starts to 9.0 s (demo_edit.py hook_flares)
+  6 flares: 1.317 s, 2.517 s, 3.717 s, 4.917 s, 6.117 s, 8.483 s
+  the first 4 are the warm-ups, scheduled 1.2 / 2.4 / 3.6 / 4.8 s after play starts (src/Glance.Core/Constants.cs WarmupOnsetsMs; the clip starts 0.1 s before play);
+  the minimap box held no amber in this window (separate scan).
+  recorded frames each flare was seen in (60 fps): 28, 28, 28, 28, 10, 9; warm-ups are 450 ms (Constants.WarmupDurationMs, 27 frames;
+  the detector counts 28), the first scored flare 150 ms (Constants.StartDurationMs, 9 frames; it counts 10): flares 5 and 6 were each seen for under 0.2 s.
+  the bot's clicks in its run log (runs/01MAM6NF3G8A0M00HR4MYPBS36.json, clicks_ms, ms after play starts): 29 in the run,
+  the first at 1.610 s; 5 by the hook's freeze. The edit draws these clicks in the left margin; it draws no cursor.
+
+## board in the main take (data/day-2026-12-24.jsonl): 7 runs, all bot runs; best 547 (AZURE-HERON, seed 20261220); the main run 499 at #5 of 7
+
+## crash: scripts/booth-run.sh (watchdog) on main's board, median bot (seed 20261228, relaunch 20261229), windowed, both windows, frame recording on
+  KILL -9 pid=1246 at frame 1472
+  RELAUNCH first frame saved 2.98 s after kill -9 (watchdog 1 s sleep + engine boot + first frame; launch 2 started 1.29 s after the kill)
+  2026-12-24 21:29:09 booth-run exit 137 (pid 1246)
+  2026-12-24 21:29:10 booth-run launch 2: <path> -- --booth --windowed --second-screen 1 --data-dir <path>
+  relaunched game STORE dir=<board> today=7 ranked=7 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+  board file day-2026-12-24.jsonl: 7 runs before the take, 7 after; byte-identical: yes
+  load: 10.71 11.47 11.67 on 10 cores
+
+## spam: the button-masher bot (clicker), seed 20261226, on its own empty board (built after a79845a: the unranked rank line no longer overlaps NEW NAME)
+  SAVED id=01MAM7YPPJW0MNS5PW99KVSEP6 callsign=AMBER-LLAMA ranked=False today=1
+  RUN seed=20261226 score=79 stamp=Unreliable det=0.0155 fix=0.7683 fa=181 ring_losses=3 edge_ms=450 caught=1/36 finding="Too few flares noticed to compare corners" minimap=0/4
+  LOOP PASS sessions=1 mismatches=0 back_in_attract=true live_run=False
+
+## calibration unit charts in the edit (one dot per run; counts from the table in bench/finding-calibration.md)
+  blind-lower-right, 3,000 runs: 2,178 named lower right, 819 named no corner, 3 named a wrong corner (2,181 - 2,178)
+  the 8 even-field bots, 24,000 runs: a corner named in 1,337 (189 + 202 + 190 + 176 + 182 + 88 + 128 + 182) = 5.57%
