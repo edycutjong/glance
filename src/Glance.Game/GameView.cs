@@ -418,7 +418,7 @@ public partial class GameView : Node2D, IBoardFeed
     private void Toast(string text, long ms = 5_000)
     {
         _toast = text;
-        _toastUntilMs = (long)Time.GetTicksMsec() + ms;
+        _toastUntilMs = NowMs() + ms;
         GD.Print("TOAST " + text);
     }
 
@@ -433,12 +433,15 @@ public partial class GameView : Node2D, IBoardFeed
         return BitConverter.ToUInt64(b) >> 1;
     }
 
-    private long NowMs() => _sim ? (long)_simNowMs : (long)(Time.GetTicksUsec() / 1000);
+    /// <summary>Bot runs and the UI self-test step the clock by the fixed frame delta, so their timing does not depend on machine load.</summary>
+    private bool FrameClock => _sim || _uiTest is not null;
+
+    private long NowMs() => FrameClock ? (long)_simNowMs : (long)(Time.GetTicksUsec() / 1000);
 
     public override void _Process(double delta)
     {
         var soakFrameStart = Stopwatch.GetTimestamp();
-        if (_sim)
+        if (FrameClock)
         {
             _simNowMs += delta * 1000.0;
         }
@@ -549,7 +552,7 @@ public partial class GameView : Node2D, IBoardFeed
                 {
                     if (RerollOffered && RerollButton.HasPoint(Pointer))
                     {
-                        _pressAtMs = (long)Time.GetTicksMsec();
+                        _pressAtMs = NowMs();
                         _sfx?.Play(Sfx.Cue.Press);
                         Reroll();
                     }
@@ -558,7 +561,7 @@ public partial class GameView : Node2D, IBoardFeed
                         if (_session.InStateMs >= Constants.ResultInputLockMs)
                         {
                             _sfx?.Play(Sfx.Cue.Press);
-                            _againAtMs = (long)Time.GetTicksMsec();
+                            _againAtMs = NowMs();
                         }
                         _session.Again(now);
                     }
@@ -1166,7 +1169,11 @@ public partial class GameView : Node2D, IBoardFeed
 
     private Vector2 Pointer => _pointer ?? GetGlobalMousePosition();
 
-    public void SelfTestUi(string dir) => _uiTest = dir;
+    public void SelfTestUi(string dir)
+    {
+        _uiTest = dir;
+        _simNowMs = Time.GetTicksUsec() / 1000.0; // the frame clock picks up from the wall clock, then steps 1/60 s a frame
+    }
 
     private void UiShot(string name) => _pendingCapture = Path.Combine(_uiTest!, name + ".png");
 
@@ -1391,7 +1398,7 @@ public partial class GameView : Node2D, IBoardFeed
 
     private void DrawToast()
     {
-        if (_toast is null || (long)Time.GetTicksMsec() > _toastUntilMs)
+        if (_toast is null || NowMs() > _toastUntilMs)
         {
             return;
         }
@@ -1491,7 +1498,7 @@ public partial class GameView : Node2D, IBoardFeed
 
     private void DrawCountdown()
     {
-        var pressAge = (long)Time.GetTicksMsec() - _againAtMs;
+        var pressAge = NowMs() - _againAtMs;
         if (pressAge < 280)
         {
             var k = 1f - (pressAge / 280f);
@@ -1651,7 +1658,7 @@ public partial class GameView : Node2D, IBoardFeed
         var w = 1880 - x;
         Text(_display, _callsign, new Vector2(x, 112), 50, Tokens.Ink, w, HorizontalAlignment.Left);
         Text(_body, _rankLine ?? "", new Vector2(x, 156), 26, Tokens.Muted, w, HorizontalAlignment.Left);
-        var pressAge = (long)Time.GetTicksMsec() - _pressAtMs;
+        var pressAge = NowMs() - _pressAtMs;
         if (RerollOffered || pressAge < 160)
         {
             // hover raises contrast; a press shifts the button 2 px and flashes amber (ui.md "every control answers")

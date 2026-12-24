@@ -58,11 +58,12 @@ a { color: inherit; }
   font: 600 22px/1 var(--font-display); letter-spacing: .04em; text-transform: uppercase; text-decoration: none; cursor: pointer;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), box-shadow var(--t-med) var(--ease); }
 .btn:hover { background: var(--ink); color: var(--bg); }
-.btn:active { transform: translateY(2px); border-color: var(--after); box-shadow: 0 0 0 3px var(--after); }
 .btn-solid { background: var(--ink); color: var(--bg); }
 .btn-solid:hover { background: #fff; border-color: #fff; box-shadow: 0 6px 24px rgba(236,231,214,.16); }
 .btn-quiet { border-color: var(--rule); color: var(--muted); }
 .btn-quiet:hover { border-color: var(--ink); background: transparent; color: var(--ink); }
+/* press: after every variant's hover so it wins; shifts 2 px and flashes amber, like the game's own buttons */
+.btn:active, .btn-solid:active, .btn-quiet:active { transform: translateY(2px); background: var(--after); border-color: var(--after); color: var(--bg); box-shadow: none; }
 .link-quiet { color: var(--muted); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; transition: color var(--t-fast) var(--ease), text-decoration-color var(--t-fast) var(--ease); }
 .link-quiet:hover { color: var(--ink); text-decoration-color: var(--ink); }
 .link-quiet:active { color: var(--after); }
@@ -234,11 +235,11 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
 
     <div class="booth" aria-label="The two screens of a booth, from one real bot run">
       <figure class="screen">
-        <div class="bezel"><img src="shots/fieldmap-named.webp" width="1600" height="900" fetchpriority="high" alt="The play screen after a run: the Field Map printout. Amber spots were noticed, each with its briefest flare in milliseconds; grey rings were missed; a red bracket marks the lower right as the least-noticed corner, and the corner counts sit in a box on the right."></div>
+        <div class="bezel"><img src="shots/fieldmap-named.webp" srcset="shots/fieldmap-named-800.webp 800w, shots/fieldmap-named.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 556px" width="1600" height="900" fetchpriority="high" alt="The play screen after a run: the Field Map printout. Amber spots were noticed, each with its briefest flare in milliseconds; grey rings were missed; a red bracket marks the lower right as the least-noticed corner, and the corner counts sit in a box on the right."></div>
         <figcaption><span><b>Play screen</b> · the Field Map</span><span>arm's length</span></figcaption>
       </figure>
       <figure class="screen">
-        <div class="bezel"><img src="shots/board-justin-named.webp" width="1600" height="900" fetchpriority="high" alt="The second screen at the same moment: today's top 10 on the left, and on the right the run that just ended, its map complete with the red bracket on the lower right and the counted sentence under it."></div>
+        <div class="bezel"><img src="shots/board-justin-named.webp" srcset="shots/board-justin-named-800.webp 800w, shots/board-justin-named.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 556px" width="1600" height="900" alt="The second screen at the same moment: today's top 10 on the left, and on the right the run that just ended, its map complete with the red bracket on the lower right and the counted sentence under it."></div>
         <figcaption><span><b>Second screen</b> · faces the queue</span><span>no network</span></figcaption>
       </figure>
     </div>
@@ -251,9 +252,9 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
   <div class="wrap">
     <div class="sec-head"><span class="sec-num">01 · How it plays</span><div><h2>One input, one minute</h2><p>No tutorial and no keyboard: the whole game is the mouse. A run ends on a printout a stranger can read from the queue.</p></div></div>
     <div class="steps">
-      <article class="step"><img src="shots/play.webp" width="1600" height="900" loading="lazy" alt="The play screen mid-run: a white ring in the middle, the cursor inside it, and one amber flare blinking out at the edge."><div class="txt"><h3><span>01</span>Hold the ring</h3><p>Keep your cursor inside the ring. It drifts, and you follow it, so your eyes stay in the middle.</p></div></article>
-      <article class="step"><img src="shots/attract.webp" width="1600" height="900" loading="lazy" alt="The attract screen: GLANCE, the one instruction sentence, a demonstration ring and one amber flare, and CLICK TO START."><div class="txt"><h3><span>02</span>Click the flash</h3><p>Amber flashes somewhere at the edge or in the minimap: click when you see it. A click when nothing flashed costs 40 points; clicks in the first 6 seconds are free.</p></div></article>
-      <article class="step"><img src="shots/fieldmap-even.webp" width="1600" height="900" loading="lazy" alt="A Field Map that names no corner: EVEN FIELD, with the counted sentence under the map."><div class="txt"><h3><span>03</span>Read the map</h3><p>Sixty seconds later the Field Map prints: which spots you noticed, how brief a flare you still caught there, and which corner you noticed least, or that the field was even.</p></div></article>
+      <article class="step"><img src="shots/play.webp" srcset="shots/play-800.webp 800w, shots/play.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 363px" width="1600" height="900" loading="lazy" alt="The play screen mid-run: a white ring in the middle, the cursor inside it, and one amber flare blinking out at the edge."><div class="txt"><h3><span>01</span>Hold the ring</h3><p>Keep your cursor inside the ring. It drifts, and you follow it, so your eyes stay in the middle.</p></div></article>
+      <article class="step"><img src="shots/attract.webp" srcset="shots/attract-800.webp 800w, shots/attract.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 363px" width="1600" height="900" loading="lazy" alt="The attract screen: GLANCE, the one instruction sentence, a demonstration ring and one amber flare, and CLICK TO START."><div class="txt"><h3><span>02</span>Click the flash</h3><p>Amber flashes somewhere at the edge or in the minimap: click when you see it. A click when nothing flashed costs 40 points; clicks in the first 6 seconds are free.</p></div></article>
+      <article class="step"><img src="shots/fieldmap-even.webp" srcset="shots/fieldmap-even-800.webp 800w, shots/fieldmap-even.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 363px" width="1600" height="900" loading="lazy" alt="A Field Map that names no corner: EVEN FIELD, with the counted sentence under the map."><div class="txt"><h3><span>03</span>Read the map</h3><p>Sixty seconds later the Field Map prints: which spots you noticed, how brief a flare you still caught there, and which corner you noticed least, or that the field was even.</p></div></article>
     </div>
   </div>
 </section>
@@ -263,7 +264,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
     <div class="sec-head"><span class="sec-num">02 · What it trains</span><div><h2>Noticing where you are not looking</h2><p>Most aim games train where you look. GLANCE measures what you still notice while you look somewhere else: 24 test spots on three rings around the screen plus 4 in the minimap, and 36 scored flares in 60 seconds.</p></div></div>
     <div class="anatomy">
       <div class="plate" id="plate">
-        <img src="shots/fieldmap-named.webp" width="1600" height="900" loading="lazy" alt="The Field Map with numbered marks; the numbers are explained in the list beside it.">
+        <img src="shots/fieldmap-named.webp" srcset="shots/fieldmap-named-800.webp 800w, shots/fieldmap-named.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 690px" width="1600" height="900" loading="lazy" alt="The Field Map with numbered marks; the numbers are explained in the list beside it.">
         <span class="pin" data-k="1" style="left:25.4%;top:19.6%">1</span>
         <span class="pin" data-k="2" style="left:6.2%;top:59.2%">2</span>
         <span class="pin" data-k="3" style="left:6.2%;top:38.2%">3</span>
@@ -351,9 +352,9 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
   <div class="wrap">
     <div class="sec-head"><span class="sec-num">04 · The second screen</span><div><h2>The queue watches the map fill in</h2><p>The board paints each run's catches exactly 10 seconds behind the run, so it can never help the player. When a run's map completes it holds for 8 seconds with its sentence, and the next run waits its turn.</p></div></div>
     <div class="states">
-      <figure class="state"><img src="shots/board-wait.webp" width="1600" height="900" loading="lazy" alt="Second screen during the first seconds of a run: NOW PLAYING with the callsign, the empty chart, and LIVE MAP IN 6 S."><figcaption><b>Now playing</b>The empty chart and a countdown to the paint.</figcaption></figure>
-      <figure class="state"><img src="shots/board-live.webp" width="1600" height="900" loading="lazy" alt="Second screen mid-run: LIVE, 10 S BEHIND THE RUN, the map with the caught spots in amber, and a progress bar."><figcaption><b>Live</b>Each catch lands in amber, 10 seconds late.</figcaption></figure>
-      <figure class="state"><img src="shots/board-justin.webp" width="1600" height="900" loading="lazy" alt="Second screen after the run: JUST IN with the callsign, rank and score, and the completed map with its counted sentence."><figcaption><b>Just in</b>The complete map, the score and the sentence.</figcaption></figure>
+      <figure class="state"><img src="shots/board-wait.webp" srcset="shots/board-wait-800.webp 800w, shots/board-wait.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 365px" width="1600" height="900" loading="lazy" alt="Second screen during the first seconds of a run: NOW PLAYING with the callsign, the empty chart, and LIVE MAP IN 6 S."><figcaption><b>Now playing</b>The empty chart and a countdown to the paint.</figcaption></figure>
+      <figure class="state"><img src="shots/board-live.webp" srcset="shots/board-live-800.webp 800w, shots/board-live.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 365px" width="1600" height="900" loading="lazy" alt="Second screen mid-run: LIVE, 10 S BEHIND THE RUN, the map with the caught spots in amber, and a progress bar."><figcaption><b>Live</b>Each catch lands in amber, 10 seconds late.</figcaption></figure>
+      <figure class="state"><img src="shots/board-justin.webp" srcset="shots/board-justin-800.webp 800w, shots/board-justin.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 365px" width="1600" height="900" loading="lazy" alt="Second screen after the run: JUST IN with the callsign, rank and score, and the completed map with its counted sentence."><figcaption><b>Just in</b>The complete map, the score and the sentence.</figcaption></figure>
     </div>
   </div>
 </section>
