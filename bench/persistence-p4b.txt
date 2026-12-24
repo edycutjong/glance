@@ -1,0 +1,17 @@
+persistence proof 2026-12-24T13:38:53Z commit=3fb7aa1, src last changed at fc11832 (scripts/verify_persistence.sh 12; headless engine, kill -9 at random moments, one leaderboard directory; process-crash safety only, not a power-cut test; includes the one-process-per-folder lock)
+kill 1 at 1.1s: saved 19, store line: STORE today=0 ranked=0 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 2 at 2.9s: saved 61, store line: STORE today=19 ranked=19 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=1 missing_traces=0
+kill 3 at 1.32s: saved 23, store line: STORE today=80 ranked=80 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 4 at 1.32s: saved 25, store line: STORE today=103 ranked=103 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 5 at 2.17s: saved 46, store line: STORE today=128 ranked=128 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 6 at 2.55s: saved 54, store line: STORE today=175 ranked=175 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 7 at 1.51s: saved 29, store line: STORE today=229 ranked=229 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 8 at 1.3s: saved 24, store line: STORE today=259 ranked=259 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 9 at 1.82s: saved 35, store line: STORE today=283 ranked=283 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 10 at 2.06s: saved 43, store line: STORE today=318 ranked=318 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 11 at 1.8s: saved 34, store line: STORE today=362 ranked=362 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+kill 12 at 1.84s: saved 36, store line: STORE today=397 ranked=397 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+persistence: 429 runs reported SAVED across 12 killed processes; 433 complete lines in the day file, 0 unparseable complete lines, torn tail 0 bytes; SAVED but missing: 0; lines without a trace: 0
+persistence: fresh open -> store recovery on open: RecoveryReport { TruncatedLines = 0, GarbageLines = 0, WrongVersionLines = 0, DuplicateIds = 0, OrphanTraces = 0, MissingTraces = 0 }
+watchdog: 2 x kill -9 -> 3 launches, 177 runs saved across them, exits logged: 2
+PERSISTENCE PASS
