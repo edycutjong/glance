@@ -19,7 +19,8 @@ Made for the Cloud9 x JetBrains hackathon, Category 3 (Event Mini Game).
   <img src="docs/broll.gif" width="880" alt="Twelve seconds of one real GLANCE session on both screens: amber flares at the edge of the play screen and an amber pulse for each catch; the second screen beside it painting the same run 10 seconds behind; then the Field Map, which names lower right as the least-noticed corner. A bot built to miss the lower right played it (seed 20261227).">
 </p>
 
-One real session, cut to 12 seconds at real speed, on both screens: a run of the bot built to miss the lower right
+Watch the edge: amber flares, the second screen repeating the run 10 seconds later, then the map naming the corner this
+bot missed. One real session, cut to 12 seconds at real speed, on both screens: a run of the bot built to miss the lower right
 (seed 20261227, score 499), on a board that already holds six earlier bot runs. No person played it. The game saved
 both windows on every frame at a fixed 60 fps (`--record`); [`scripts/record-broll.sh`](scripts/record-broll.sh)
 records, [`scripts/broll.sh`](scripts/broll.sh) cuts. Seed 20261227 is the first after the demo run's seed whose run
@@ -78,7 +79,7 @@ The release binaries are **not signed or notarised**; your OS will warn.
 - **Linux:** `chmod +x GLANCE.x86_64`, keep the `.pck` and the `data_Glance.Game_linuxbsd_x86_64` folder beside it. The .NET runtime is bundled but needs **libicu** (installed on any normal desktop; a bare container needs `apt install libicu`, e.g. `libicu74` on Ubuntu 24.04), plus the usual X11/GL/ALSA libraries.
 
 ## Measured results
-Each line names the file that holds the output; the proof files carry the commit they were produced at (`573de8e` for the offline and persistence runs, `5684f79` for the export, second-screen, loop and test outputs); `src/` is identical across those two commits (`git diff 573de8e 5684f79 -- src` is empty); the `verify_*` scripts were tightened afterwards. Later commits changed `src/Glance.Game` for the b-roll: the `--record` and `--linger` options, catch feedback (pulse and sound) for bot clicks, and the second screen's animations reading the game's clock instead of the wall clock (the same at a booth; it matters only in a fixed-fps recording). After those, `scripts/loop.sh 3` (3 sessions, session 1 = `bench/demo-run.json`, key self-test) and the 238 unit tests passed again; the other proofs below were not re-run. Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10, **with other jobs running on it** (see the soak file).
+Each line names the file that holds the output; the proof files carry the commit they were produced at (`573de8e` for the offline and persistence runs, `5684f79` for the export, second-screen, loop and test outputs); `src/` is identical across those two commits (`git diff 573de8e 5684f79 -- src` is empty); the `verify_*` scripts were tightened afterwards. Later commits changed `src/Glance.Game` for the b-roll: the `--record` and `--linger` options, catch feedback (pulse and sound) for bot clicks, and the second screen's animations reading the game's clock instead of the wall clock (the same at a booth; it matters only in a fixed-fps recording). After those, `scripts/loop.sh 3` (3 sessions, session 1 = `bench/demo-run.json`, key self-test) and the 238 unit tests passed again (`bench/loop-p2c.txt`, `bench/tests-p2c.txt`); the other proofs below were not re-run. Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10, **with other jobs running on it** (see the soak file).
 
 | What | Result | Where |
 |---|---|---|
@@ -98,7 +99,7 @@ Each line names the file that holds the output; the proof files carry the commit
 - **H4** 50 `kill -9` trials at named write stages: 50/50 recovered. Process-crash safety only.
 - Never "1,000 players": the bots are a stress model, not a claim about human behaviour.
 
-The soak runs were made at commit `cfe2e64` (H3 at `ba13e0f`), **before** the booth-reliability fixes and the score-folder lock (`0e085a4`, `573de8e`); they were not re-run on the final code (the later kill-test, offline and export proofs above were).
+The soak runs were made at commit `cfe2e64` (H3 at `ba13e0f`), **before** the booth-reliability fixes and the score-folder lock (`0e085a4`, `573de8e`); they were not re-run on the final code. The kill-test, offline and export proofs above ran later (at `573de8e` / `5684f79`), before the b-roll changes to `src/Glance.Game`, and were not re-run after those either.
 
 Verdicts: reset time, RSS, integrity, determinism, ranked integrity and error counts **pass** (H3 reset max 79.98 ms; 0 errors). Heap, object-count and CPU criteria **pass only as amended** after the first measured run, with the original **FAIL beside each** in the summary. **M6 frame work FAILED under load:** H3 p95 13.97 ms against a 12 ms limit (p99 16.10 ms passes; 9 frames over 100 ms; slowest 564.56 ms, cause not attributed), measured while the Mac ran other jobs (load average 5.6–19.8 on 10 cores); an idle-machine re-run is still to do. **M12** (monitor-2 lag) is verified at the queue level only, not from rendered frames. No Windows/Linux soak.
 

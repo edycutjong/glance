@@ -1,4 +1,4 @@
-# scripts/loop.sh 10 at commit 5684f79 (src identical to HEAD), Apple M1 Max, Godot 4.8 mono, .NET 10, 2026-12-20
+# scripts/loop.sh 10 at commit 5684f79 (src identical to HEAD on 2026-12-20; src/Glance.Game changed later for the b-roll, see bench/loop-p2c.txt and bench/tests-p2c.txt), Apple M1 Max, Godot 4.8 mono, .NET 10, 2026-12-20
 
 Build succeeded.
     0 Warning(s)

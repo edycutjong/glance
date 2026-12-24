@@ -1,0 +1,2 @@
+# dotnet test glance.sln -warnaserror at commit 596fb80 (src = HEAD at writing), Apple M1 Max, dotnet 10.0.405, 2026-12-24
+Passed!  - Failed:     0, Passed:   238, Skipped:     0, Total:   238, Duration: 2 s - Glance.Core.Tests.dll (net10.0)
