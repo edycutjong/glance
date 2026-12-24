@@ -26,7 +26,7 @@
 <link rel="preload" href="fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/atkinson-hyperlegible-regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* Tokens: the same values the game draws with (Tokens.cs). Amber means "noticed" and nothing else. */
+/* Tokens: the same values the game draws with (Tokens.cs). Amber is for flares and catches. */
 @font-face { font-family: "Big Shoulders Display"; src: url("fonts/big-shoulders-display.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
@@ -62,7 +62,7 @@ a { color: inherit; }
 .btn-solid:hover { background: #fff; border-color: #fff; box-shadow: 0 6px 24px rgba(236,231,214,.16); }
 .btn-quiet { border-color: var(--muted); color: var(--ink); }
 .btn-quiet:hover { border-color: var(--ink); background: transparent; color: var(--ink); }
-/* press: after every variant's hover so it wins; shifts 2 px and flashes amber, like the game's own buttons */
+/* press: after every variant's hover so it wins; shifts 2 px and dims, with no amber, like the game's own buttons */
 .btn:active, .btn-solid:active, .btn-quiet:active { transform: translateY(2px); background: var(--muted); border-color: var(--muted); color: var(--bg); box-shadow: none; }
 .link-quiet { color: var(--ink); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; transition: color var(--t-fast) var(--ease), text-decoration-color var(--t-fast) var(--ease); }
 .link-quiet:hover { color: var(--ink); text-decoration-color: var(--ink); text-decoration-thickness: 2px; background: rgba(236,231,214,.10); }
@@ -97,36 +97,56 @@ h1 .q { color: var(--alert); } /* red ink = the least-noticed corner, as on the 
 .screen figcaption b { color: var(--ink); font-weight: 600; }
 .botnote { margin-top: 14px; font-size: 15px; color: var(--muted); }
 
-/* the page's own flares: three blink at the edge of the hero, once, while it is in view */
-/* try the edge: four flares, one per corner, answered like the game (one input, no aiming), then a four-spot map */
+/* try the edge: a short full-screen stage like the game's field: eyes on a centre ring, four flares, one near each corner, any key or click answers; then a four-spot map */
 .try { margin: 22px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 22px; align-items: center; max-width: 1000px; }
 .try-how { margin: 0; font-size: 16px; color: var(--muted); max-width: 64ch; }
-.try.running .try-how { color: var(--ink); }
-.try-map { grid-column: 1; margin: 4px 0 0; width: 320px; }
+.try-out { grid-column: 1 / -1; margin: 0; font-size: 16px; color: var(--ink); }
+.try-out:empty { display: none; }
+.stage { position: fixed; inset: 0; z-index: 50; background: var(--bg); display: grid; place-items: center; opacity: 0; transition: opacity var(--t-med) var(--ease); }
+.stage.open { opacity: 1; }
+.stage[hidden], .stage [hidden] { display: none !important; }
+.stage:focus { outline: none; }
+.stage-field { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.stage-field ellipse { fill: none; stroke: #232724; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.stage-center { position: relative; display: grid; justify-items: center; }
+.stage-ring { width: 76px; height: 76px; border: 2px solid var(--ink); border-radius: 50%; display: grid; place-items: center; }
+.stage-ring::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
+.stage-tick { width: 3px; height: 16px; margin-top: 8px; background: var(--alert); opacity: 0; transition: opacity 80ms linear; }
+.stage-tick.on { opacity: 1; }
+.stage-say { margin: 14px 0 0; min-height: 3em; font-size: 16px; color: var(--muted); text-align: center; max-width: 36ch; }
+.stage-say.nothing { color: var(--alert); }
+.stage-result { position: relative; width: min(760px, 92vw); max-height: 94vh; overflow: auto; }
+.stage-kick { margin: 0; font: 500 17px/1.2 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.stage-head { margin: 6px 0 4px; font: 800 clamp(38px, 7vw, 76px)/.95 var(--font-display); text-transform: uppercase; color: var(--ink); }
+.stage-head:focus { outline: none; }
+.stage-head .miss { color: var(--alert); }
+.stage-line { margin: 10px 0 16px; font-size: 18px; }
+.stage-line b { font-family: var(--font-data); font-weight: 400; }
+.try-map { margin: 0; }
 .try-map svg { display: block; width: 100%; height: auto; background: var(--raise); }
-.try-map figcaption { font-size: 14px; color: var(--muted); margin-top: 6px; }
+.try-map figcaption { font-size: 14px; color: var(--muted); margin-top: 8px; }
 .try-map .o { fill: none; stroke: var(--before); stroke-width: 2; }
 .try-map .i { fill: var(--before); }
-.try-map text { fill: var(--muted); font: 15px var(--font-data); text-anchor: middle; }
+.try-map text { fill: var(--muted); font: 11px var(--font-data); text-anchor: middle; }
+.try-map .br { fill: none; stroke: var(--alert); stroke-width: 2.5; display: none; }
 .try-map .hit .o { fill: var(--after); stroke: var(--after); }
 .try-map .hit .i { display: none; }
 .try-map .hit text { fill: var(--ink); }
-.try-out { grid-column: 2; margin: 0; font-size: 17px; }
-.try-out:empty { display: none; }
-.try-out b { font-family: var(--font-data); font-weight: 400; }
-.try-out button { font: inherit; color: var(--ink); background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; cursor: pointer; transition: text-decoration-color var(--t-fast); }
-.try-out button:hover { text-decoration-color: var(--ink); }
-.try-out button:active { transform: translateY(1px); color: var(--muted); }
-.flare { position: fixed; z-index: 30; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--after); box-shadow: 0 0 18px 4px rgba(255,176,32,.45); opacity: 0; pointer-events: none; transition: opacity 50ms linear; }
+.try-map .miss .br { display: inline; }
+.try-map .miss text { fill: var(--alert); }
+.stage-note { margin: 14px 0 0; font-size: 15px; color: var(--muted); }
+.stage-act { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+.flare { position: fixed; z-index: 60; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--after); box-shadow: 0 0 18px 4px rgba(255,176,32,.45); opacity: 0; pointer-events: none; transition: opacity 50ms linear; }
 .flare.on { opacity: 1; }
-.flare.caught { background: transparent; box-shadow: 0 0 0 2px var(--after); transform: scale(2.2); opacity: 0; transition: transform 380ms var(--ease), opacity 380ms var(--ease); }
+.flare.caught { animation: caught 460ms var(--ease) forwards; }
+@keyframes caught { from { opacity: 1; transform: scale(1); background: transparent; box-shadow: 0 0 0 3px var(--after); } to { opacity: 0; transform: scale(2.4); background: transparent; box-shadow: 0 0 0 2px var(--after); } }
 .m-map { display: none; }
 
 /* ---------- sections ---------- */
 section { padding: 72px 0; border-top: 2px solid var(--rule); }
 .sec-head { display: grid; grid-template-columns: 220px 1fr; gap: 28px; margin-bottom: 36px; align-items: baseline; }
 .sec-num { font: 500 20px/1 var(--font-display); letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
-h2 { font: 800 clamp(40px, 5vw, 68px)/.95 var(--font-display); text-transform: uppercase; margin: 0 0 12px; }
+h2 { font: 800 clamp(40px, 5vw, 68px)/.95 var(--font-display); text-transform: uppercase; margin: 0 0 12px; text-wrap: balance; }
 .sec-head p { margin: 0; max-width: 62ch; color: var(--muted); font-size: 19px; }
 
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
@@ -150,6 +170,7 @@ h2 { font: 800 clamp(40px, 5vw, 68px)/.95 var(--font-display); text-transform: u
 .pin { position: absolute; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
   font: 700 19px/1 var(--font-display); background: var(--bg); color: var(--ink); border: 2px solid var(--ink); transition: transform var(--t-fast) var(--ease), background var(--t-fast), color var(--t-fast); }
 .pin.hot { transform: translate(-50%, -50%) scale(1.35); background: var(--ink); color: var(--bg); }
+.pin.in { width: 24px; height: 24px; font-size: 14px; } /* on the map itself: smaller, so it marks without covering */
 .keys { list-style: none; margin: 0; padding: 0; counter-reset: k; }
 .keys li { border-bottom: 1px solid var(--rule); }
 .keys button { width: 100%; text-align: left; display: grid; grid-template-columns: 40px 1fr; gap: 12px; padding: 12px 6px; background: none; border: 0; color: var(--ink); font: 400 17px/1.45 var(--font-body); cursor: pointer; transition: background var(--t-fast); }
@@ -225,6 +246,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
   .m-map img { display: block; width: 100%; height: auto; border: 2px solid var(--rule); }
   .plate { --gut: 32px; position: relative; top: auto; }
   .pin { width: 22px; height: 22px; font-size: 13px; border-width: 1.5px; }
+  .pin.in { width: 17px; height: 17px; font-size: 10px; }
   .pin.hot { transform: translate(-50%, -50%) scale(1.25); }
   .sec-head { grid-template-columns: 1fr; gap: 8px; }
   .strip nav { display: none; }
@@ -232,6 +254,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .flare.caught { opacity: 1 !important; background: transparent !important; box-shadow: 0 0 0 3px var(--after) !important; }
 }
 </style>
 </head>
@@ -266,20 +289,35 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
     <p class="fine">Unsigned builds for macOS, Windows and Linux (no developer certificate, not notarised). The Windows and Linux builds have never been run on real hardware, and no outside player has tried it yet: the details are in <a class="link-quiet" href="#proof">Proof</a>.</p>
     <div class="try" id="try">
       <button type="button" class="btn" id="try-go" aria-describedby="try-how">Try the edge · 4 flares</button>
-      <p class="try-how" id="try-how">Keep your eyes on this line. Four amber flares blink once each, one near each corner of your screen: press any key or click the moment you see one. Four flares, not the test.</p>
-      <figure class="try-map" id="try-map" hidden>
-        <svg viewBox="0 0 320 180" role="img" aria-labelledby="try-map-t"><title id="try-map-t">Your four flares on a small map of the screen</title>
-          <rect x="1" y="1" width="318" height="178" fill="none" stroke="#3A3F3B" stroke-width="2"/>
-          <ellipse cx="160" cy="90" rx="118" ry="60" fill="none" stroke="#2C302D" stroke-width="1.5"/>
-          <circle cx="160" cy="90" r="9" fill="none" stroke="#8E9087" stroke-width="1.5"/>
-          <g class="spot" data-c="ul" transform="translate(44 34)"><circle class="o" r="9"/><circle class="i" r="3"/><text y="27">&#8212;</text></g>
-          <g class="spot" data-c="ur" transform="translate(276 34)"><circle class="o" r="9"/><circle class="i" r="3"/><text y="27">&#8212;</text></g>
-          <g class="spot" data-c="ll" transform="translate(44 128)"><circle class="o" r="9"/><circle class="i" r="3"/><text y="27">&#8212;</text></g>
-          <g class="spot" data-c="lr" transform="translate(276 128)"><circle class="o" r="9"/><circle class="i" r="3"/><text y="27">&#8212;</text></g>
-        </svg>
-        <figcaption>amber = caught, with your reaction in ms · grey ring = missed</figcaption>
-      </figure>
+      <p class="try-how" id="try-how">Opens a dark stage: keep your eyes on its centre ring. Four amber flares blink once each, one near each corner of this window: press the space bar or click the moment you see one. Four flares, not the test.</p>
       <p class="try-out" id="try-out" aria-live="polite"></p>
+    </div>
+    <div class="stage" id="stage" hidden tabindex="-1" role="dialog" aria-modal="true" aria-label="Try the edge">
+      <svg class="stage-field" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none"><ellipse cx="50" cy="50" rx="44" ry="40"/><ellipse cx="50" cy="50" rx="30" ry="27"/><ellipse cx="50" cy="50" rx="16" ry="14"/></svg>
+      <div class="stage-center" id="stage-center">
+        <div class="stage-ring" aria-hidden="true"></div>
+        <div class="stage-tick" id="stage-tick" aria-hidden="true"></div>
+        <p class="stage-say" id="stage-say" aria-live="polite"></p>
+      </div>
+      <div class="stage-result" id="stage-result" hidden>
+        <p class="stage-kick">Your try · 4 flares</p>
+        <h2 class="stage-head" id="stage-head" tabindex="-1"></h2>
+        <p class="stage-line" id="stage-line"></p>
+        <figure class="try-map" id="try-map">
+          <svg viewBox="0 0 320 180" role="img" aria-labelledby="try-map-t"><title id="try-map-t">Your four flares on a small map of the window</title>
+            <rect x="1" y="1" width="318" height="178" fill="none" stroke="#3A3F3B" stroke-width="2"/>
+            <ellipse cx="160" cy="90" rx="118" ry="60" fill="none" stroke="#2C302D" stroke-width="1.5"/>
+            <circle cx="160" cy="90" r="9" fill="none" stroke="#8E9087" stroke-width="1.5"/>
+            <g class="spot" data-c="ul" transform="translate(44 34)"><path class="br" d="M-20 -8V-20H-8M8 -20H20V-8M20 8V20H8M-8 20H-20V8"/><circle class="o" r="9"/><circle class="i" r="3"/><text y="34">&#8212;</text></g>
+            <g class="spot" data-c="ur" transform="translate(276 34)"><path class="br" d="M-20 -8V-20H-8M8 -20H20V-8M20 8V20H8M-8 20H-20V8"/><circle class="o" r="9"/><circle class="i" r="3"/><text y="34">&#8212;</text></g>
+            <g class="spot" data-c="ll" transform="translate(44 128)"><path class="br" d="M-20 -8V-20H-8M8 -20H20V-8M20 8V20H8M-8 20H-20V8"/><circle class="o" r="9"/><circle class="i" r="3"/><text y="34">&#8212;</text></g>
+            <g class="spot" data-c="lr" transform="translate(276 128)"><path class="br" d="M-20 -8V-20H-8M8 -20H20V-8M20 8V20H8M-8 20H-20V8"/><circle class="o" r="9"/><circle class="i" r="3"/><text y="34">&#8212;</text></g>
+          </svg>
+          <figcaption>amber = caught, with your reaction in ms · red brackets = missed</figcaption>
+        </figure>
+        <p class="stage-note">Four flares can’t name a corner: a real run scores 36 flares and names a corner only when its count clears p &lt; 0.01.</p>
+        <div class="stage-act"><button type="button" class="btn" id="try-again">Again</button><button type="button" class="btn btn-quiet" id="try-close">Close</button></div>
+      </div>
     </div>
 
     <div class="booth" aria-label="The two screens of a booth, from one real bot run">
@@ -298,41 +336,41 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
 
 <section id="how">
   <div class="wrap">
-    <div class="sec-head"><span class="sec-num">01 · How it plays</span><div><h2>One input, one minute</h2><p>No tutorial and no keyboard: the whole game is the mouse. A run ends on a printout a stranger can read from the queue.</p></div></div>
+    <div class="sec-head"><span class="sec-num">01 · How it plays</span><div><h2>One input, one minute</h2><p>No tutorial and no keyboard: the whole game is the mouse. A run ends on a printout-style Field Map with the verdict in large type.</p></div></div>
     <div class="steps">
-      <article class="step"><img src="shots/step-hold.webp" width="800" height="450" loading="lazy" alt="Mid-run, from the game's UI self-test: the cursor dot inside the white ring, and a small red tick under it for a click with nothing on screen."><div class="txt"><h3><span>01</span>Hold the ring</h3><p>Keep your cursor inside the ring. It drifts and you follow it, which is meant to keep your eyes in the middle. A click with nothing on screen costs 40 points and leaves a red tick; clicks in the first 6 seconds are free.</p></div></article>
+      <article class="step"><img src="shots/step-hold.webp" width="800" height="450" loading="lazy" alt="Mid-run, from the game's UI self-test: the cursor dot inside the white ring, and a small red tick under it for a click when nothing flashed."><div class="txt"><h3><span>01</span>Hold the ring</h3><p>Keep your cursor inside the ring. It drifts and you follow it, which is meant to keep your eyes in the middle. A click when nothing flashed costs 40 points and leaves a red tick; clicks in the first 6 seconds are free.</p></div></article>
       <article class="step"><img src="shots/step-catch.webp" width="800" height="450" loading="lazy" alt="Mid-run, from the game's UI self-test: the cursor stays in the ring while a flare to its right is caught and answers with an amber pulse ring."><div class="txt"><h3><span>02</span>Click the flash</h3><p>Amber flashes somewhere at the edge or in the minimap. Click the moment you see it, without leaving the ring. A catch answers with a pulse ring.</p></div></article>
-      <article class="step"><img src="shots/fieldmap-even.webp" srcset="shots/fieldmap-even-800.webp 800w, shots/fieldmap-even.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 363px" width="1600" height="900" loading="lazy" alt="A Field Map that names no corner: EVEN FIELD, with the counted sentence under the map."><div class="txt"><h3><span>03</span>Read the map</h3><p>Sixty seconds later the Field Map prints: which spots you noticed, how brief a flare you still caught there, and which corner you noticed least, or that the field was even.</p></div></article>
+      <article class="step"><img src="shots/map-named.webp" srcset="shots/map-named-800.webp 800w, shots/map-named.webp 1200w" sizes="(max-width: 900px) calc(100vw - 48px), 363px" width="1200" height="684" loading="lazy" alt="A Field Map that names a corner: LEAST NOTICED, LOWER RIGHT in red, 3 of 8 flares caught there, with a red bracket on that quarter of the map."><div class="txt"><h3><span>03</span>Read the map</h3><p>Sixty seconds later the Field Map prints: which spots you noticed, how brief a flare you still caught there, and which corner you noticed least, or that the field was even.</p></div></article>
     </div>
-    <p class="botnote">Steps 01 and 02 are frames from the game's UI self-test (mouse input scripted through Godot's own input); step 03 is a bot run (seed 20261226). No person played them.</p>
+    <p class="botnote">Steps 01 and 02 are frames from the game's UI self-test (mouse input scripted through Godot's own input); step 03 is a bot run (the bot built to miss the lower right, seed 20261227). No person played them.</p>
   </div>
 </section>
 
 <section id="trains">
   <div class="wrap">
-    <div class="sec-head"><span class="sec-num">02 · What it measures</span><div><h2>Noticing where you are not looking</h2><p>Aiming is about the spot under your crosshair. GLANCE measures the rest of the screen: what you still notice at the edge while your cursor holds the centre. 24 test spots on three rings around the screen plus 4 in the minimap, and 36 scored flares in 60 seconds.</p></div></div>
+    <div class="sec-head"><span class="sec-num">02 · What it measures</span><div><h2>Noticing what you are not aiming at</h2><p>Aiming is about the spot under your crosshair. GLANCE measures the rest of the screen: what you still notice at the edge while your cursor holds the centre. 24 test spots on three rings around the screen plus 4 in the minimap, and 36 scored flares in 60 seconds.</p></div></div>
     <div class="anatomy">
       <div class="plate" id="plate"><div class="plate-in">
         <img src="shots/fieldmap-named.webp" srcset="shots/fieldmap-named-800.webp 800w, shots/fieldmap-named.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 690px" width="1600" height="900" loading="lazy" alt="The Field Map with numbered marks; the numbers are explained in the list beside it.">
         <span class="pin gl" data-k="1" style="top:23.3%">1</span>
         <span class="pin gl" data-k="3" style="top:38.1%">3</span>
         <span class="pin gl" data-k="2" style="top:59.2%">2</span>
-        <span class="pin" data-k="4" style="left:43.8%;top:23.3%">4</span>
-        <span class="pin" data-k="5" style="left:65%;top:73%">5</span>
+        <span class="pin in" data-k="4" style="left:43%;top:22.6%">4</span>
+        <span class="pin in" data-k="5" style="left:59.4%;top:61.6%">5</span>
         <span class="pin gr" data-k="8" style="top:31.5%">8</span>
         <span class="pin gr" data-k="6" style="top:48.5%">6</span>
         <span class="pin gr" data-k="7" style="top:76.5%">7</span>
       </div></div>
       <div>
         <ol class="keys" id="keys">
-          <li><button type="button" data-k="1"><span class="n">1</span><span><b>The verdict.</b> Under a LEAST NOTICED line, in red ink: A corner is named only when its count clears a statistical bar (p &lt; 0.01); otherwise the map says the field was even, or that too few flares were noticed to compare.</span></button></li>
+          <li><button type="button" data-k="1"><span class="n">1</span><span><b>The verdict.</b> A corner is named, in red ink under a LEAST NOTICED line, only when its count clears a statistical bar (p &lt; 0.01); otherwise the map says the field was even, or that too few flares were noticed to compare.</span></button></li>
           <li><button type="button" data-k="2"><span class="n">2</span><span><b>A noticed spot</b> turns amber, with the briefest flare you caught there, in milliseconds.</span></button></li>
           <li><button type="button" data-k="3"><span class="n">3</span><span><b>A missed spot</b> stays a grey ring with a dash.</span></button></li>
           <li><button type="button" data-k="4"><span class="n">4</span><span><b>Each ring's count:</b> flares caught out of flares shown on that ring.</span></button></li>
           <li><button type="button" data-k="5"><span class="n">5</span><span><b>The minimap box:</b> four more spots, inside a minimap, like the one a player has to keep checking.</span></button></li>
           <li><button type="button" data-k="6"><span class="n">6</span><span><b>Reliability:</b> false alarms and time out of the ring. Too many and the score is withheld (a stamp replaces it).</span></button></li>
           <li><button type="button" data-k="7"><span class="n">7</span><span><b>Corners:</b> the four counts behind the verdict, each in its own corner, the named one in red ink. Edge flares only: the minimap's four are counted on their own line.</span></button></li>
-          <li><button type="button" data-k="8"><span class="n">8</span><span><b>Score and edge speed:</b> a caught flare earns more the briefer it was. 65% of the score comes from catches and 35% from time in the ring, minus 40 per click with nothing there (up to 5), out of 1,000. Each catch makes the next flare briefer and each miss makes it longer; edge speed is the typical flare length over the last 16, in ms (lower is sharper).</span></button></li>
+          <li><button type="button" data-k="8"><span class="n">8</span><span><b>Score and edge speed:</b> a caught flare earns more the briefer it was. Out of 1,000, catches are worth up to 650 and time in the ring up to 350, minus 40 for each false alarm (a click when nothing flashed); 5 or more withhold the score. Each catch makes the next flare briefer and each miss makes it longer; edge speed is the typical flare length over the last 16, in ms (lower is sharper).</span></button></li>
         </ol>
         <p class="note">A game, not a medical test. It borrows the look of a visual-field printout, not the claim.</p>
       </div>
@@ -356,7 +394,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
           </li>
           <li><strong>Plug in the second monitor, then start GLANCE</strong>A release build starts as the fullscreen booth kiosk and opens the board on the second monitor by itself (<code class="nb">-- --second-screen N</code> picks one; the two dashes hand it to the game). For a first look, add <code class="nb">-- --windowed</code>. The fullscreen path has not been run on a real display yet.</li>
           <li><strong>One monitor works too</strong>After the day's first run the leaderboard shows on the same screen between runs; F2 hides or shows it.</li>
-          <li><strong>Keep the screens awake</strong>GLANCE asks the system to keep the display awake while it runs (Godot's keep-screen-on; macOS logs the request), but that was not tried over a booth day: turn off display sleep and screensavers on the booth machine anyway.</li>
+          <li><strong>Keep the screens awake</strong>GLANCE asks the system to keep the display awake while it runs (Godot's keep-screen-on; <a class="link-quiet" href="https://github.com/edycutjong/glance/blob/main/bench/keep-awake.txt">macOS logs the request</a>), but that was not tried over a booth day: turn off display sleep and screensavers on the booth machine anyway.</li>
         </ol>
       </div>
       <div>
@@ -367,13 +405,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
             <text x="280" y="160" fill="#8E9087" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="21" letter-spacing="1.5" text-anchor="middle">TABLE</text>
             <rect x="178" y="112" width="96" height="10" fill="#ECE7D6"/>
             <text x="226" y="100" fill="#ECE7D6" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="23" letter-spacing="1.5" text-anchor="middle">PLAY SCREEN</text>
-            <g transform="rotate(-20 345 150)"><rect x="296" y="196" width="98" height="10" fill="#ECE7D6"/></g>
-            <text x="404" y="250" fill="#ECE7D6" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="23" letter-spacing="1.5">SECOND SCREEN</text>
-            <circle cx="226" cy="70" r="16" fill="none" stroke="#ECE7D6" stroke-width="2"/>
-            <text x="226" y="40" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="19" text-anchor="middle">player, at arm's length</text>
+            <g transform="rotate(25 432 214)"><rect x="383" y="209" width="98" height="10" fill="#ECE7D6"/></g>
+            <text x="396" y="266" fill="#ECE7D6" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="23" letter-spacing="1.5">SECOND SCREEN</text>
+            <circle cx="226" cy="50" r="16" fill="none" stroke="#ECE7D6" stroke-width="2"/>
+            <text x="226" y="24" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="19" text-anchor="middle">player, at arm's length</text>
             <g fill="none" stroke="#666A66" stroke-width="2"><circle cx="470" cy="60" r="11"/><circle cx="505" cy="78" r="11"/><circle cx="440" cy="40" r="11"/><circle cx="520" cy="112" r="11"/></g>
             <text x="476" y="20" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="19" text-anchor="middle">the queue</text>
-            <line x1="392" y1="228" x2="478" y2="122" stroke="#666A66" stroke-width="1.5" stroke-dasharray="4 5"/>
+            <line x1="440" y1="198" x2="486" y2="124" stroke="#666A66" stroke-width="1.5" stroke-dasharray="4 5"/>
           </svg>
           <p>The second screen faces the people waiting. During a run the play window asks the system to keep the cursor inside it, so a fast reach for an edge should not slide onto the board (not yet tried with a real mouse on two screens). Board text is sized to read from about 3 m, a design target not yet tried at a booth.</p>
         </div>
@@ -481,39 +519,55 @@ scripts/booth-run.sh --second-screen 1</div>
 
   // try the edge: four flares, one near each corner of the screen, answered like the game (one input, no aiming):
   // any key or a click while a flare is live counts as caught; a press with nothing live counts as a false alarm
-  const box = document.getElementById('try'), go = document.getElementById('try-go');
-  const out = document.getElementById('try-out'), map = document.getElementById('try-map');
+  const go = document.getElementById('try-go'), out = document.getElementById('try-out'), how = document.getElementById('try-how');
+  const stage = document.getElementById('stage'), center = document.getElementById('stage-center'), say = document.getElementById('stage-say'), tick = document.getElementById('stage-tick');
+  const result = document.getElementById('stage-result'), head = document.getElementById('stage-head'), line = document.getElementById('stage-line'), map = document.getElementById('try-map');
+  const again = document.getElementById('try-again'), close = document.getElementById('try-close');
   const corners = [['ul', 'upper left'], ['ur', 'upper right'], ['ll', 'lower left'], ['lr', 'lower right']];
   const WINDOW = 1000, SHOW = 250;
-  let run = null;
+  const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const SAY = touch ? 'Eyes on the ring. Tap anywhere when a flash appears.' : 'Eyes on the ring. Press the space bar or click when a flash appears. Esc stops.';
+  let run = null, open = false, tickT = 0;
   const place = k => {
-    const w = innerWidth, h = innerHeight, mx = Math.max(28, w * 0.05), my = Math.max(28, h * 0.07), top = 104;
-    const x = k[1] === 'l' ? mx + Math.random() * w * 0.12 : w - mx - Math.random() * w * 0.12;
-    const y = k[0] === 'u' ? top + Math.random() * h * 0.1 : h - my - Math.random() * h * 0.1;
+    const w = innerWidth, h = innerHeight, mx = Math.max(32, w * 0.06), my = Math.max(32, h * 0.08);
+    const x = k[1] === 'l' ? mx + Math.random() * w * 0.1 : w - mx - Math.random() * w * 0.1;
+    const y = k[0] === 'u' ? my + Math.random() * h * 0.1 : h - my - Math.random() * h * 0.1;
     return [x, y];
+  };
+  const nothing = () => { // the game's answer to a click when nothing flashed: a red tick under the ring
+    tick.classList.add('on'); say.textContent = 'Nothing there.'; say.classList.add('nothing');
+    clearTimeout(tickT); tickT = setTimeout(() => { tick.classList.remove('on'); say.classList.remove('nothing'); if (run) say.textContent = SAY; }, 650);
   };
   const answer = t => {
     const live = run.live;
     if (live && live.at && !live.hit && t - live.at <= WINDOW) { live.hit = Math.max(1, Math.round(t - live.at)); live.el.classList.add('caught'); }
-    else run.fa++;
+    else { run.fa++; nothing(); }
   };
   const onKey = e => {
-    if (!run) return;
-    if (e.key === 'Escape') { stop(); out.textContent = 'Stopped. Nothing was kept.'; return; }
-    if (e.repeat || ['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') { e.preventDefault(); shut(run ? 'Stopped. Nothing was kept.' : null); return; }
+    if (e.key === 'Tab') { e.preventDefault(); if (!run) (document.activeElement === again ? close : again).focus(); return; }
+    if (!run || e.repeat || ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault(); answer(e.timeStamp);
   };
   const onPtr = e => { if (run && e.button === 0) answer(e.timeStamp); };
   const onClick = e => { if (run) { e.preventDefault(); e.stopPropagation(); } }; // a click mid-run only answers: it never follows a link
-  const onHide = () => { if (document.hidden && run) { stop(); out.textContent = 'Stopped when the tab was hidden.'; } };
-  const stop = () => {
+  const onHide = () => { if (document.hidden && open) shut(run ? 'Stopped when the tab was hidden.' : null); };
+  const halt = () => {
     if (!run) return;
     run.timers.forEach(clearTimeout);
     document.querySelectorAll('.flare').forEach(f => f.remove());
-    removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPtr, true); removeEventListener('click', onClick, true);
-    document.removeEventListener('visibilitychange', onHide);
-    box.classList.remove('running'); go.disabled = false; go.textContent = 'Try the edge \u00b7 4 flares';
+    removeEventListener('pointerdown', onPtr, true); removeEventListener('click', onClick, true);
+    go.disabled = false; go.textContent = 'Try the edge \u00b7 4 flares';
     run = null;
+  };
+  const shut = msg => {
+    halt(); clearTimeout(tickT);
+    if (!open) return;
+    open = false;
+    removeEventListener('keydown', onKey, true); document.removeEventListener('visibilitychange', onHide);
+    stage.classList.remove('open'); stage.hidden = true; document.documentElement.style.overflow = '';
+    if (msg) out.textContent = msg;
+    go.focus({ preventScroll: true });
   };
   const flash = k => {
     const [x, y] = place(k);
@@ -529,36 +583,43 @@ scripts/booth-run.sh --second-screen 1</div>
     run.timers.push(setTimeout(() => el.remove(), WINDOW + 400));
   };
   const finish = () => {
-    const r = run; stop();
-    let caught = 0, slow = null;
+    const r = run; halt();
+    let caught = 0, slow = null; const missed = [];
     corners.forEach(([k, name]) => {
       const hit = r.res[k] ? r.res[k].hit : 0;
       const g = map.querySelector('[data-c="' + k + '"]');
-      g.classList.toggle('hit', hit > 0);
-      g.querySelector('text').textContent = hit ? hit + ' ms' : '\u2014';
-      if (hit) { caught++; if (!slow || hit > slow[1]) slow = [name, hit]; }
+      g.classList.toggle('hit', hit > 0); g.classList.toggle('miss', !hit);
+      g.querySelector('text').textContent = hit ? hit + ' ms' : 'missed';
+      if (hit) { caught++; if (!slow || hit > slow[1]) slow = [name, hit]; } else missed.push(name);
     });
-    map.hidden = false;
-    const fa = r.fa ? ' ' + r.fa + (r.fa === 1 ? ' press' : ' presses') + ' came with nothing on screen.' : '';
-    const tail = caught === 4 ? ' Slowest: ' + slow[0] + ', ' + slow[1] + ' ms.' : caught === 0 ? ' The edge is hard, which is the point.' : '';
-    out.innerHTML = 'You caught <b>' + caught + ' of 4</b>.' + tail + fa + ' Four flares can\u2019t name a corner: a real run scores 36 and names one only when its count clears p &lt; 0.01. <button type="button" id="try-again">Again</button>';
-    document.getElementById('try-again').addEventListener('click', start);
+    const list = missed.length > 1 ? missed.slice(0, -1).join(', ') + ' and ' + missed[missed.length - 1] : (missed[0] || '');
+    head.innerHTML = caught === 4 ? 'All four caught' : caught === 0 ? 'Missed <span class="miss">all four</span>' : 'Missed: <span class="miss">' + list + '</span>';
+    const fa = r.fa ? ' \u00b7 ' + r.fa + (r.fa === 1 ? ' press' : ' presses') + ' with nothing there' : '';
+    line.innerHTML = 'Caught <b>' + caught + '</b> of 4' + (slow ? ' \u00b7 slowest: ' + slow[0] + ', <b>' + slow[1] + ' ms</b>' : ' \u00b7 the edge is hard, which is the point') + fa + '.';
+    center.hidden = true; result.hidden = false; result.scrollTop = 0;
+    out.textContent = 'Last try: caught ' + caught + ' of 4' + (caught && missed.length ? ', missed ' + list : '') + '.';
+    again.focus({ preventScroll: true });
   };
   const start = () => {
-    stop(); map.hidden = true; out.textContent = '';
+    halt(); clearTimeout(tickT);
+    out.textContent = ''; result.hidden = true; center.hidden = false;
+    tick.classList.remove('on'); say.classList.remove('nothing'); say.textContent = SAY;
     run = { timers: [], live: null, fa: 0, res: {} };
-    box.classList.add('running'); go.disabled = true; go.textContent = 'Watching\u2026 Esc stops';
-    if (document.activeElement) document.activeElement.blur();
-    addEventListener('keydown', onKey, true); addEventListener('pointerdown', onPtr, true); addEventListener('click', onClick, true);
-    document.addEventListener('visibilitychange', onHide);
+    if (!open) {
+      open = true; stage.hidden = false; document.documentElement.style.overflow = 'hidden';
+      requestAnimationFrame(() => stage.classList.add('open'));
+      addEventListener('keydown', onKey, true); document.addEventListener('visibilitychange', onHide);
+    }
+    stage.focus({ preventScroll: true });
+    go.disabled = true; go.textContent = 'Watching\u2026 Esc stops';
+    addEventListener('pointerdown', onPtr, true); addEventListener('click', onClick, true);
     const order = corners.map(c => c[0]).sort(() => Math.random() - 0.5);
-    let t = 1400 + Math.random() * 900;
+    let t = 1600 + Math.random() * 900;
     order.forEach(k => { run.timers.push(setTimeout(() => flash(k), t)); t += 1600 + Math.random() * 1700; });
     run.timers.push(setTimeout(finish, t + 200));
   };
-  const how = document.getElementById('try-how');
-  if (how && matchMedia('(hover: none) and (pointer: coarse)').matches) how.textContent = 'Keep your eyes on this line. Four amber flares blink once each, one near each corner of your screen: tap anywhere the moment you see one. Four flares, not the test.';
-  go.addEventListener('click', start);
+  if (touch) how.textContent = 'Opens a dark stage: keep your eyes on its centre ring. Four amber flares blink once each, one near each corner of this window: tap anywhere the moment you see one. Four flares, not the test.';
+  go.addEventListener('click', start); again.addEventListener('click', start); close.addEventListener('click', () => shut(null));
 })();
 </script>
 </body>
