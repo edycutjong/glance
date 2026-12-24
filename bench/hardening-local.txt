@@ -1,0 +1,9 @@
+# local hardening check, 2026-12-24 on 14eb0dc
+$ dotnet build glance.sln -warnaserror (fresh clone)
+0 Warning(s), 0 Error(s)
+$ dotnet test glance.sln --no-build
+Passed! Failed: 0, Passed: 238, Skipped: 0, Total: 238
+$ dotnet list glance.sln package --vulnerable --include-transitive
+no vulnerable packages in Glance.Core, Glance.Soak, Glance.Game, Glance.Core.Tests
+$ gitleaks detect --log-opts=--all
+80 commits scanned, no leaks found
