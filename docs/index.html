@@ -279,7 +279,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
     <p class="eyebrow">Peripheral awareness test · 60 seconds · offline · made for the Cloud9 x JetBrains hackathon</p>
     <h1>Which corner do you notice <span class="q">least?</span></h1>
     <picture class="m-map"><source media="(max-width: 900px)" srcset="shots/map-named-800.webp 800w, shots/map-named.webp 1200w" sizes="calc(100vw - 48px)"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="1200" height="684" alt="The Field Map from the bot run built to miss the lower right: LEAST NOTICED, LOWER RIGHT, 3 of 8 flares caught there, in red ink."></picture>
-    <p class="lede">GLANCE is a 60-second booth game. Keep your cursor in a drifting ring, click when amber flashes at the edge of the screen, and get a printout-style Field Map of every spot you noticed and every spot you missed. A second monitor shows the room's leaderboard live, with no network at all.</p>
+    <p class="lede">GLANCE is a 60-second booth game about the half of play that is not under your crosshair. Keep your cursor in a drifting ring, click when amber flashes at the edge of the screen or in the minimap box, and get a printout-style Field Map of every spot you noticed and every spot you missed. A second monitor shows the room's leaderboard live, with no network at all.</p>
     <div class="cta">
       <a class="btn btn-solid" id="dl" href="https://github.com/edycutjong/glance/releases/latest">Download the release</a>
       <a class="btn" href="#setup">Set up a booth</a>
@@ -288,7 +288,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
     <p class="fine">Unsigned builds for macOS, Windows and Linux (no developer certificate, not notarised). The Windows and Linux builds have never been run on real hardware, and no outside player has tried it yet: the details are in <a class="link-quiet" href="#proof">Proof</a>.</p>
     <div class="try" id="try">
       <button type="button" class="btn" id="try-go" aria-describedby="try-how">Try the edge · 4 flares</button>
-      <p class="try-how" id="try-how">Opens a dark stage: keep your eyes on its centre ring. Four amber flares blink once each, one near each corner of this window: press the space bar or click the moment you see one. Four flares, not the test.</p>
+      <p class="try-how" id="try-how">Opens a dark stage: keep your eyes on its centre ring. Four amber flares blink once each, one near each corner of this window: click the moment you see one (the space bar works too). Four flares, not the test.</p>
       <p class="try-out" id="try-out" aria-live="polite"></p>
     </div>
     <div class="stage" id="stage" hidden tabindex="-1" role="dialog" aria-modal="true" aria-label="Try the edge">
@@ -347,7 +347,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
 
 <section id="trains">
   <div class="wrap">
-    <div class="sec-head"><span class="sec-num">02 · What it measures</span><div><h2>Noticing what you are not aiming at</h2><p>Aiming is about the spot under your crosshair. GLANCE measures the rest of the screen: what you still notice at the edge while your cursor holds the centre. 24 test spots on three rings around the screen plus 4 in the minimap, and 36 scored flares in 60 seconds.</p></div></div>
+    <div class="sec-head"><span class="sec-num">02 · What it measures</span><div><h2>Noticing what you are not aiming at</h2><p>Aiming is about the spot under your crosshair. In a MOBA or a tactical shooter a player also has to catch a ping on the minimap or movement at the edge of the screen while the hand is busy. GLANCE measures that: what you still notice at the edge while your cursor holds the centre. 24 test spots on three rings around the screen plus 4 in the minimap, and 36 scored flares in 60 seconds.</p></div></div>
     <div class="anatomy">
       <div class="plate" id="plate"><div class="plate-in">
         <img src="shots/fieldmap-named.webp" srcset="shots/fieldmap-named-800.webp 800w, shots/fieldmap-named.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 690px" width="1600" height="900" loading="lazy" alt="The Field Map with numbered marks; the numbers are explained in the list beside it.">
@@ -387,13 +387,14 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
           <li><strong>Open an unsigned build once</strong>The builds have no developer certificate and are not notarised, so your computer will warn (these steps were not tried on a downloaded copy).
             <div class="os">
               <div><b>macOS</b> run <code>xattr -dr com.apple.quarantine GLANCE.app</code>, or open it once and use System Settings → Privacy &amp; Security → Open Anyway.</div>
-              <div><b>Windows</b> SmartScreen: More info → Run anyway. Keep <code>GLANCE.exe</code>, <code>GLANCE.pck</code> and the data folder together.</div>
+              <div><b>Windows</b> Extract All first (started from inside the zip, <code>GLANCE.exe</code> runs without its <code>.pck</code> and data folder), then SmartScreen: More info → Run anyway. Keep <code>GLANCE.exe</code>, <code>GLANCE.pck</code> and the data folder together.</div>
               <div><b>Linux</b> <code>chmod +x GLANCE.x86_64</code>; keep the <code>.pck</code> and data folder beside it; needs libicu.</div>
             </div>
           </li>
           <li><strong>Plug in the second monitor, then start GLANCE</strong>A release build starts as the fullscreen booth kiosk and opens the board on the second monitor by itself (<code class="nb">-- --second-screen N</code> picks one; the two dashes hand it to the game). For a first look, add <code class="nb">-- --windowed</code>. The fullscreen path has not been run on a real display yet.</li>
           <li><strong>One monitor works too</strong>After the day's first run the leaderboard shows on the same screen between runs; F2 hides or shows it.</li>
           <li><strong>Keep the screens awake</strong>GLANCE asks the system to keep the display awake while it runs (Godot's keep-screen-on; <a class="link-quiet" href="https://github.com/edycutjong/glance/blob/main/bench/keep-awake.txt">macOS logs the request</a>), but that was not tried over a booth day: turn off display sleep and screensavers on the booth machine anyway.</li>
+          <li><strong>Keep the keyboard with the operator</strong>The fan only needs the mouse. F3 pressed twice archives today's board and Ctrl+Shift+Q quits (exit code 0, so the watchdog stops too), so keep the keyboard out of reach of the line.</li>
         </ol>
       </div>
       <div>
@@ -454,13 +455,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
       <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/tests-p4.txt"><span class="v">238</span><span class="l">unit and property tests pass, warnings as errors</span><span class="src">bench/tests-p4.txt</span></a>
       <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/soak-summary.md"><span class="v">961/961</span><span class="l">recorded runs of 1,000 headless bot sessions on the real Godot scene score exactly what the engine-free core scores</span><span class="src">bench/soak-summary.md · H2</span></a>
       <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/soak-summary.md"><span class="v">4.01 h</span><span class="l">204 sessions in real time, windowed, both windows</span><span class="src">bench/soak-summary.md · H3</span></a>
-      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/offline-proof.txt"><span class="v">0 of 146</span><span class="l"><code>lsof</code> samples during a two-window run had a non-loopback socket</span><span class="src">bench/offline-proof.txt</span></a>
+      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/offline-proof-p4b.txt"><span class="v">0 of 150</span><span class="l"><code>lsof</code> samples during a two-window run on the final code had a non-loopback socket</span><span class="src">bench/offline-proof-p4b.txt</span></a>
       <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/crash-injection.txt"><span class="v">50/50</span><span class="l"><code>kill -9</code> trials at 7 named write stages recovered (process kills, not a power cut)</span><span class="src">bench/crash-injection.txt</span></a>
-      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/persistence-p1f.txt"><span class="v">0 missing</span><span class="l">of 259 runs reported saved across 12 random <code>kill -9</code>s</span><span class="src">bench/persistence-p1f.txt</span></a>
+      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/persistence-p4b.txt"><span class="v">0 missing</span><span class="l">of 429 runs reported saved across 12 random <code>kill -9</code>s, on the final code</span><span class="src">bench/persistence-p4b.txt</span></a>
     </div>
     <div class="fail">
       <p><b>What failed or is untested</b></p>
-      <p>Frame work failed under load: p95 13.97 ms against a 12 ms limit (p99 16.10 ms passes), measured while the Mac ran other jobs. The soak ran before later fixes and was not re-run on the final code. Heap, object-count and CPU criteria pass only as amended after the first measured run (the original FAILs are printed beside them), and the offline and kill tests ran on earlier commits.</p>
+      <p>Frame work failed under load: p95 13.97 ms against a 12 ms limit (p99 16.10 ms passes), measured while the Mac ran other jobs. The 4-hour soak ran before later fixes and was not re-run on the final code (the 1,000-session headless soak was, and passed: <a class="link-quiet" href="https://github.com/edycutjong/glance/blob/main/bench/soak-h2-p4b-summary.txt">bench/soak-h2-p4b-summary.txt</a>). Heap, object-count and CPU criteria pass only as amended after the first measured run (the original FAILs are printed beside them), and the offline and kill tests ran on earlier commits.</p>
       <p>The Windows build was never run; Linux ran headless in an emulated container; the macOS app ran only on the machine that built it. No outside playtest yet. Full list: the README's <a class="link-quiet" href="https://github.com/edycutjong/glance#honest-limits-8">Honest limits</a>.</p>
     </div>
   </div>
