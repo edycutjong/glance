@@ -1,0 +1,34 @@
+# Demo-run replay check (P2b, 2026-12-24)
+#
+# What: play the fixed demo bot run (seed 20261226, bot blind-lower-right, the run in demo-run.json) on Glance.Core,
+# serialize its trace to JSON, parse it back, run Run.Replay on it, and compare the score, every per-spot best time,
+# the finding, false alarms, ring losses and edge speed. The architecture diagram's replay band draws both maps from this.
+# How: a scratch console project (net10.0) with one ProjectReference to src/Glance.Core/Glance.Core.csproj and the
+# Program.cs below, run with 'dotnet run -c Release'. src/ at commit 0db5f9b (identical to 573de8e).
+# The program is not part of the repo's build or tests; the general check is soak-h1-summary.txt M10 (50/50).
+#
+# ---- Program.cs ----
+# using System.Text.Json;
+# using Glance.Core;
+# const ulong seed = 20261226;
+# var profile = BotProfiles.Parse("blind-lower-right");
+# var run = BotPlayer.Demo(seed, profile);
+# var played = run.Finish();
+# var json = run.Trace().ToJson();
+# var trace = RunTrace.FromJson(json);
+# var again = Run.Replay(trace);
+# int?[] R(RunResult r) => r.BestMs.Select(b => b is { } v ? (int?)Math.Round(v) : null).ToArray();
+# var same = played.Score == again.Score && R(played).SequenceEqual(R(again)) && played.Finding.Sentence() == again.Finding.Sentence()
+#     && played.FalseAlarms == again.FalseAlarms && played.RingLosses == again.RingLosses && played.EdgeSpeedMs == again.EdgeSpeedMs;
+# Console.WriteLine($"seed={seed} bot=blind-lower-right trace_bytes={json.Length} clicks={trace.ClicksMs.Count} ring_rle_runs={trace.RingRle.Count} refresh_hz={trace.RefreshHz}");
+# Console.WriteLine($"played  score={played.Score} best_ms={JsonSerializer.Serialize(R(played))}");
+# Console.WriteLine($"replay  score={again.Score} best_ms={JsonSerializer.Serialize(R(again))}");
+# Console.WriteLine($"finding played=\"{played.Finding.Sentence()}\" replay=\"{again.Finding.Sentence()}\"");
+# Console.WriteLine(same ? "REPLAY IDENTICAL" : "REPLAY DIFFERS");
+#
+# ---- output ----
+seed=20261226 bot=blind-lower-right trace_bytes=398 clicks=29 ring_rle_runs=53 refresh_hz=60
+played  score=487 best_ms=[250,null,150,217,167,333,null,300,183,167,200,null,133,167,200,100,null,null,117,117,133,250,183,217,217,null,133,350]
+replay  score=487 best_ms=[250,null,150,217,167,333,null,300,183,167,200,null,133,167,200,100,null,null,117,117,133,250,183,217,217,null,133,350]
+finding played="Even field this run: no corner stood out (3 · 7 · 7 · 5 of 8 flares each)" replay="Even field this run: no corner stood out (3 · 7 · 7 · 5 of 8 flares each)"
+REPLAY IDENTICAL
