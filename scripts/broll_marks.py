@@ -4,8 +4,10 @@
   uv run --with pillow --with numpy python scripts/broll_marks.py <run-dir>     -> <run>/rec/marks.json + a summary
 
 - State marks: the recorder's "RECORD mark <state> frame=N" log lines (frame = the recorder's frame number).
-- busy: the start of the 3.5 s stretch of play with the most amber on the play screen (flares + catch pulses),
-  searched where the longer X cut still fits before the run ends.
+- busy: the 3.5 s stretch of play with the most amber on the play screen (flares + catch pulses), searched from 32 s
+  into the run (so the second screen's live map, 10 s behind, already holds dots) to where the X cut still fits; then
+  moved to the first frame of that stretch where a flare is fully drawn, so a take can open on a flare.
+- just_in: the frame where the second screen holds the finished run (the log's "LIVE hold ... t=<game ms>" line).
 - offset: Movie Maker frame index minus recorder frame number. Found by matching recorder play frames against the
   Movie Maker video (1280x720 MJPEG) at three points; the three must agree, else this exits 1.
 """
@@ -63,24 +65,35 @@ def main():
     countdown, playing, result = first["Countdown"], first["Playing"], first["Result"]
     back = next(f for s, f in marks_raw if s == "Attract" and f > result)
 
-    # busiest 3.5 s of play, keeping room for the X cut (2.5 s before, 7.85 s after the window start)
-    lo, hi = playing + 8 * SRC_FPS, result - int(7.9 * SRC_FPS)
-    amb = {n: amber(rec / f"g-{n:06d}.png") for n in range(lo - 10, result, 2)}
+    # busiest 3.5 s of play from 32 s in, keeping 8.5 s after the window start for the X cut
+    lo, hi = playing + 32 * SRC_FPS, result - int(8.5 * SRC_FPS)
+    amb = {n: amber(rec / f"g-{n:06d}.png") for n in range(lo, result)}
     win = int(3.5 * SRC_FPS)
     best_n, best_score = lo, -1
     for n in range(lo, hi, 6):
         s = sum(v for k, v in amb.items() if n <= k < n + win)
         if s > best_score:
             best_n, best_score = n, s
+    # open on a flare: the first frame in the window with a full flare (a solid disc is ~200 amber px at 1/4 scale)
+    flare = next((k for k in range(best_n, best_n + win) if amb.get(k, 0) >= 150), best_n)
+    busy = flare + 3
+
+    t_playing = int(re.search(r"STATE Countdown->Playing t=(\d+)", log).group(1))
+    hold = re.search(r"^LIVE hold run=\S+ t=(\d+)", log, re.M)
+    just_in = playing + round((int(hold.group(1)) - t_playing) * SRC_FPS / 1000) if hold else None
 
     avi = run / "movie" / "session.avi"
-    checks = [offset_at(rec, avi, n) for n in (playing + 5 * SRC_FPS, best_n + SRC_FPS, result - 2 * SRC_FPS)]
+    checks = [offset_at(rec, avi, n) for n in (playing + 5 * SRC_FPS, busy + SRC_FPS, result - 2 * SRC_FPS)]
     offs = {o for o, _ in checks}
-    marks = dict(countdown=countdown, attract_end=countdown, playing=playing, result=result, back_in_attract=back,
-                 busy=best_n, busy_amber=best_score, offset=checks[0][0], offset_checks=[list(c) for c in checks])
+    seed = int(re.search(r"^RUN seed=(\d+)", log, re.M).group(1))
+    marks = dict(seed=seed, countdown=countdown, attract_end=countdown, playing=playing, result=result, back_in_attract=back,
+                 just_in=just_in, busy=busy, busy_amber=best_score, offset=checks[0][0],
+                 # margin = second-best match error / best match error at that point (higher = less ambiguous)
+                 offset_checks=[{"at_frame": n, "offset": o, "margin": round(r, 2)}
+                                for n, (o, r) in zip((playing + 5 * SRC_FPS, busy + SRC_FPS, result - 2 * SRC_FPS), checks)])
     (rec / "marks.json").write_text(json.dumps(marks, indent=2) + "\n")
     print("MARKS " + " ".join(f"{k}={v}" for k, v in marks.items() if k != "offset_checks"))
-    print("OFFSET checks " + " ".join(f"{o}(x{r:.1f})" for o, r in checks))
+    print("OFFSET checks " + " ".join(f"{o} (margin x{r:.1f})" for o, r in checks))
     if len(offs) != 1:
         sys.exit("OFFSET checks disagree: the movie and the recorder frames do not line up")
 

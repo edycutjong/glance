@@ -13,8 +13,9 @@ if [[ "$WHAT" != x ]]; then
 fi
 if [[ "$WHAT" != gif ]]; then
   rm -rf "$OUT/x"; edit x
-  # loudness: two-pass loudnorm in linear mode (one gain for the whole clip, no compression) to -16 LUFS, -1.5 dBTP
-  LN="I=-16:TP=-1.5:LRA=20"
+  # loudness: two-pass loudnorm in linear mode (one gain for the whole clip, no compression) to -16 LUFS, -2 dBTP
+  # (2 dB of headroom: the AAC encode for X overshoots a -1.5 dBTP master to about -0.9)
+  LN="I=-16:TP=-2:LRA=20"
   M="$(ffmpeg -hide_banner -i "$OUT/x/audio.wav" -af "loudnorm=$LN:print_format=json" -f null - 2>&1 | sed -n '/^{/,/^}/p')"
   v() { python3 -c 'import json,sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$M" "$1"; }
   ffmpeg -v error -y -i "$OUT/x/audio.wav" -af "loudnorm=$LN:linear=true:measured_I=$(v input_i):measured_TP=$(v input_tp):measured_LRA=$(v input_lra):measured_thresh=$(v input_thresh):offset=$(v target_offset)" \

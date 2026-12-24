@@ -36,15 +36,18 @@ MUTED = (0x8E, 0x90, 0x87)
 RULE = (0x26, 0x2A, 0x27)
 AMBER = (0xFF, 0xB0, 0x20)
 
-# stage: the footage never sits under a caption; captions live in the band below it
-FULL = (144, 18, 1632, 918)                       # play screen, 0.85 scale
-SPLIT_PLAY = (24, 155, 730, 410)                  # two monitors, tops aligned: the play screen at 0.38 scale
-SPLIT_BOARD = (778, 155, 1114, 627)               # the second screen, the subject of the shot, at 0.58
-OFF_RIGHT = (1990, 155, 1114, 627)
-OFF_LEFT = (-780, 155, 730, 410)
+# stage: the footage never sits under a caption; captions live in the band below it, inside a ~10% safe margin
+FULL = (173, 20, 1574, 885)                       # play screen, 0.82 scale
+SPLIT_PLAY = (64, 170, 691, 389)                  # two monitors, tops aligned: the play screen at 0.36
+SPLIT_BOARD = (783, 170, 1073, 604)               # the second screen, the subject of the shot, at 0.56
+OFF_RIGHT = (1990, 170, 1073, 604)
+OFF_LEFT = (-760, 170, 691, 389)
 BOARD_FULL = FULL
-BAND_Y = 990                                      # caption middle line
+BAND_Y = 958                                      # caption middle line
+FOOT_Y = 1040                                     # fine-print baseline
 RING_ATTRACT = (970, 700)                         # the attract screen's ring centre (measured on the frames)
+FOOTER = "bot run · built to miss the lower right · seed {seed} · real frames at real speed, cut together"
+FINE_INK = tuple(round(i * 0.8 + g * 0.2) for i, g in zip((0xEC, 0xE7, 0xD6), (0x0E, 0x10, 0x0F)))  # --ink at 80%
 
 
 def ease_io(u: float) -> float:
@@ -74,68 +77,64 @@ def lerp_rect(a, b, u):
 
 def cuts(marks: dict) -> dict:
     f = lambda s: int(round(s * SRC_FPS))
-    play_start = marks["playing"]          # recorder frame where Playing begins
-    result = marks["result"]               # recorder frame where Result begins
-    attract0 = marks["back_in_attract"] + f(2.0)  # the attract screen after the reset (the pre-run one lasts 1.5 s)
-    busy = marks["busy"]                   # start of the busiest 3.5 s of flares and catches (analyze.py)
-    land = result                           # the run lands on the second screen when Result begins
+    busy = marks["busy"]                   # a flare fully drawn, inside the busiest 3.5 s from 32 s into the run
+    land = marks["result"]                 # Result begins: the run is saved and lands on the board
+    hold = marks["just_in"]                # the second screen holds the finished run (JUST IN)
+    back = marks["back_in_attract"]        # reset to attract for the next player
     gif = {
         "length": 12.0,
         "takes": [
-            # T1 attract (after a reset): GLANCE, the ring, today's best map behind; pushes into the ring at the end
-            dict(name="attract", t0=-0.5, t1=1.45, play0=attract0, board0=None,
-                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.5, fade_out=0.35, push_out=0.45),
-            # T2 play: real time; the second screen slides in beside it at the same instant
-            dict(name="play", t0=1.10, t1=6.95, play0=busy, board0=None,
-                 layout=[(0, FULL, OFF_RIGHT), (3.25, FULL, OFF_RIGHT), (3.75, SPLIT_PLAY, SPLIT_BOARD)],
-                 fade_in=0.35, fade_out=0.3, push_in=0.35),
-            # T3 result: the run has landed on the board while the Field Map blooms; then the map takes the stage
-            dict(name="result", t0=6.65, t1=11.75, play0=land + f(0.3), board0=None,
-                 layout=[(0, SPLIT_PLAY, SPLIT_BOARD), (0.95, SPLIT_PLAY, SPLIT_BOARD), (1.45, FULL, OFF_RIGHT)],
-                 fade_in=0.3, fade_out=0.35),
+            # T1 play, opening on a flare; the second screen slides in beside it at the same instant (its live map,
+            # 10 s behind, already holds the run's first catches)
+            dict(name="play", t0=0.0, t1=6.9, play0=busy, board0=None,
+                 layout=[(0, FULL, OFF_RIGHT), (3.2, FULL, OFF_RIGHT), (3.7, SPLIT_PLAY, SPLIT_BOARD)],
+                 fade_in=0.0, fade_out=0.3),
+            # T2 result: the run has landed on the board; the Field Map takes the stage and names the corner
+            dict(name="result", t0=6.6, t1=10.9, play0=land + f(1.0), board0=None,
+                 layout=[(0, SPLIT_PLAY, SPLIT_BOARD), (0.8, SPLIT_PLAY, SPLIT_BOARD), (1.3, FULL, OFF_RIGHT)],
+                 fade_in=0.3, fade_out=0.3),
+            # T3 the reset: attract for the next player, then a dive into its ring that becomes T1's first frame
+            dict(name="attract", t0=10.75, t1=12.0, play0=back + f(2.0), board0=None,
+                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.3, fade_out=0.0, push_out=0.45),
         ],
-        # the seam: the map dips to the background, then the attract take's own frames before t=0 rise (seamless loop)
-        "loop_into": "attract",
+        "loop_into": "play",
         "captions": [
-            dict(t0=1.55, t1=3.05, words=["STAY", "ON", "THE", "RING."]),
-            dict(t0=3.15, t1=4.75, words=["CLICK", "WHEN", "AMBER*", "FLASHES."]),
-            dict(t0=4.95, t1=6.75, words=["THE", "SECOND", "SCREEN", "PAINTS", "IT", "LIVE."]),
-            dict(t0=8.25, t1=10.25, words=["WHICH", "CORNER", "DID", "YOU", "NOTICE", "LEAST?"]),
+            dict(t0=0.15, t1=1.6, words=["STAY", "IN", "THE", "RING."]),
+            dict(t0=1.7, t1=3.3, words=["CLICK", "WHEN", "AMBER*", "FLASHES."]),
+            dict(t0=3.85, t1=6.5, words=["SECOND", "SCREEN,", "10", "SECONDS", "BEHIND."]),
+            dict(t0=7.9, t1=9.6, words=["WHICH", "CORNER", "DID", "YOU", "NOTICE", "LEAST?"]),
         ],
-        "labels": [dict(t0=4.75, t1=7.95)],
+        "labels": [dict(t0=3.75, t1=6.55)],
     }
     x = {
-        "length": 25.5,
+        "length": 17.5,
         "takes": [
-            # cold open: the Field Map blooming (its own notes play), the frame a scroller stops on
-            dict(name="cold", t0=0.0, t1=2.75, play0=land + f(1.0), board0=None,
-                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.0, fade_out=0.3),
-            # how it got there: real-time play, then the second screen slides in at the same instant
-            dict(name="play", t0=2.55, t1=12.9, play0=busy - f(2.5), board0=None,
-                 layout=[(0, FULL, OFF_RIGHT), (5.4, FULL, OFF_RIGHT), (5.9, SPLIT_PLAY, SPLIT_BOARD)],
-                 fade_in=0.3, fade_out=0.3),
-            # the run ends: it has landed on the board (row highlighted) as the map takes the stage
-            dict(name="result", t0=12.6, t1=17.9, play0=land + f(1.2), board0=None,
-                 layout=[(0, SPLIT_PLAY, SPLIT_BOARD), (0.1, SPLIT_PLAY, SPLIT_BOARD), (0.6, FULL, OFF_RIGHT)],
-                 fade_in=0.3, fade_out=0.3),
-            dict(name="board", t0=17.6, t1=21.9, play0=land + f(7.0), board0=None,
-                 layout=[(0, OFF_LEFT, BOARD_FULL)], fade_in=0.3, fade_out=0.3),
-            dict(name="attract", t0=21.6, t1=25.5, play0=marks["back_in_attract"] + f(1.0), board0=None,
-                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.3, fade_out=0.0),
+            # cold open: the finished Field Map, lower right named in red, score counted up (frame 0 = the poster, so no
+            # number on it is mid-animation); a slow push toward the red corner is the only motion
+            dict(name="cold", t0=0.0, t1=3.0, play0=land + f(4.3), board0=None,
+                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.0, fade_out=0.25, push_to=(1018, 697, 1.08)),
+            # how it got there: real-time play opening on a flare, then the second screen slides in, same instant
+            dict(name="play", t0=2.85, t1=11.0, play0=busy, board0=None,
+                 layout=[(0, FULL, OFF_RIGHT), (4.0, FULL, OFF_RIGHT), (4.5, SPLIT_PLAY, SPLIT_BOARD)],
+                 fade_in=0.25, fade_out=0.25),
+            # the run saved: the second screen holds it as JUST IN, ranked, offline
+            dict(name="board", t0=10.85, t1=14.6, play0=hold + f(0.4), board0=None,
+                 layout=[(0, OFF_LEFT, BOARD_FULL)], fade_in=0.25, fade_out=0.25),
+            # and resets for the next player
+            dict(name="attract", t0=14.45, t1=17.5, play0=back + f(1.0), board0=None,
+                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.25, fade_out=0.0),
         ],
         "loop_into": None,
         "captions": [
-            dict(t0=0.15, t1=2.45, words=["WHICH", "CORNER", "DO", "YOU", "NOTICE", "LEAST?"]),
-            dict(t0=2.95, t1=4.95, words=["STAY", "ON", "THE", "RING."]),
-            dict(t0=5.1, t1=7.6, words=["CLICK", "WHEN", "AMBER*", "FLASHES."]),
-            dict(t0=8.05, t1=10.3, words=["THE", "SECOND", "SCREEN", "PAINTS", "IT", "LIVE,"]),
-            dict(t0=10.45, t1=12.55, words=["10", "SECONDS", "LATE:", "NO", "HINTS."]),
-            dict(t0=13.0, t1=15.3, words=["60", "SECONDS.", "THEN", "YOUR", "FIELD*", "MAP.*"]),
-            dict(t0=15.5, t1=17.6, words=["NO", "WEAK", "CORNER?", "IT", "SAYS", "SO."]),
-            dict(t0=18.0, t1=21.5, words=["SAVED", "AND", "RANKED.", "NO", "NETWORK."]),
-            dict(t0=22.0, t1=25.1, words=["READY", "FOR", "THE", "NEXT", "PLAYER."]),
+            dict(t0=0.0, t1=2.75, words=["WHICH", "CORNER", "DO", "YOU", "NOTICE", "LEAST?"], static=True),
+            dict(t0=3.15, t1=4.85, words=["STAY", "IN", "THE", "RING."]),
+            dict(t0=4.95, t1=6.95, words=["CLICK", "WHEN", "AMBER*", "FLASHES."]),
+            dict(t0=7.5, t1=9.2, words=["SECOND", "SCREEN,", "10", "SECONDS", "BEHIND,"]),
+            dict(t0=9.3, t1=10.8, words=["SO", "IT", "CAN'T", "HELP", "THE", "PLAYER."]),
+            dict(t0=11.2, t1=14.3, words=["SAVED", "AND", "RANKED.", "NO", "NETWORK."]),
+            dict(t0=14.8, t1=17.3, words=["READY", "FOR", "THE", "NEXT", "PLAYER."]),
         ],
-        "labels": [dict(t0=7.75, t1=13.0)],
+        "labels": [dict(t0=7.4, t1=10.75)],
     }
     return {"gif": gif, "x": x}
 
@@ -148,8 +147,8 @@ def fonts():
         disp.set_variation_by_axes([800])
     except (OSError, ValueError):
         pass
-    mono = ImageFont.truetype(str(FONTS / "IBMPlexMono-Medium.ttf"), 21)
-    fine = ImageFont.truetype(str(FONTS / "IBMPlexMono-Regular.ttf"), 21)
+    mono = ImageFont.truetype(str(FONTS / "IBMPlexMono-Medium.ttf"), 22)
+    fine = ImageFont.truetype(str(FONTS / "IBMPlexMono-Regular.ttf"), 25)
     return disp, mono, fine
 
 
@@ -224,6 +223,9 @@ def render_take(src: Source, take: dict, lt: float) -> Image.Image:
         u = (lt - (take["t1"] - take["t0"] - take["push_out"])) / take["push_out"]
         if u > 0:
             zoom = (*RING_ATTRACT, 1 + 0.9 * ease_io(u) ** 2)
+    if take.get("push_to"):
+        cx, cy, zmax = take["push_to"]
+        zoom = (cx, cy, 1 + (zmax - 1) * ease_io(lt / (take["t1"] - take["t0"])))
     if take.get("push_in"):
         u = lt / take["push_in"]
         if u < 1:
@@ -248,7 +250,7 @@ def draw_caption(canvas: Image.Image, cap: dict, t: float):
     d = ImageDraw.Draw(layer)
     for i, (w, cw) in enumerate(zip(words, widths)):
         start = cap["t0"] + i * (3 / FPS)
-        u = (t - start) / (8 / FPS)
+        u = 1.0 if cap.get("static") else (t - start) / (8 / FPS)
         if u <= 0:
             x += cw + space
             continue
@@ -267,7 +269,7 @@ def draw_labels(canvas: Image.Image, lab: dict, t: float):
     a = smooth((t - lab["t0"]) / 0.3) * (1 - smooth((t - (lab["t1"] - 0.25)) / 0.25))
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    y = SPLIT_PLAY[1] - 26
+    y = SPLIT_PLAY[1] - 18
     d.text((SPLIT_PLAY[0], y), "PLAY SCREEN", font=mono, fill=MUTED + (int(255 * a),), anchor="ls")
     d.text((SPLIT_BOARD[0], y), "SECOND SCREEN · SAME PROCESS · NO NETWORK", font=mono, fill=MUTED + (int(255 * a),), anchor="ls")
     canvas.paste(layer, (0, 0), layer)
@@ -276,8 +278,7 @@ def draw_labels(canvas: Image.Image, lab: dict, t: float):
 def draw_footer(canvas: Image.Image):
     _, _, fine = fonts()
     d = ImageDraw.Draw(canvas)
-    d.text((FULL[0], 1058), "bot run (seed 20261226) · real frames at real speed, cut together", font=fine, fill=MUTED, anchor="ls")
-    d.text((FULL[0] + FULL[2], 1058), "GLANCE · made for the Cloud9 x JetBrains hackathon", font=fine, fill=MUTED, anchor="rs")
+    d.text((W / 2, FOOT_Y), FOOTER, font=fine, fill=FINE_INK, anchor="ms")
 
 
 def take_alpha(take: dict, t: float) -> float:
@@ -353,6 +354,8 @@ def main():
     ap.add_argument("--only", type=str, default=None, help="comma list of output seconds to render (preview)")
     a = ap.parse_args()
     marks = json.loads((a.rec / "marks.json").read_text())
+    global FOOTER
+    FOOTER = FOOTER.format(seed=marks["seed"])
     cut = cuts(marks)[a.cut]
     src = Source(a.rec)
     frames = a.out / "frames"
