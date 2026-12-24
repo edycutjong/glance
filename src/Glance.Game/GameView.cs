@@ -16,7 +16,7 @@ public partial class GameView : Node2D, IBoardFeed
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private static readonly Rect2 MapArea = new(40, 150, 1344, 756);
     private const float RightColumnX = 1428;
-    private static readonly Rect2 AgainButton = new(RightColumnX, 930, 280, 76);
+    private static readonly Rect2 AgainButton = new(RightColumnX, 966, 280, 76);
 
     private static readonly Rect2 RerollButton = new(RightColumnX + 250, 126, 200, 42);
     private LeaderboardStore? _store;
@@ -77,6 +77,9 @@ public partial class GameView : Node2D, IBoardFeed
     private bool _hoverAgain;
     private bool _hoverName;
     private long _pressAtMs = -1_000_000;
+    private long _againAtMs = -1_000_000;
+    private string _printStamp = "";
+    private Rect2[]? _attractClear;
 
     // ---------------- monitor 2: the live map, 10 s behind the run (LiveMapQueue, Junie J4) ----------------
     /// <summary>One run as monitor 2 sees it: who, what was caught when (run time), and its finished map for the hold.</summary>
@@ -447,6 +450,10 @@ public partial class GameView : Node2D, IBoardFeed
             GD.Print("CAPTURE " + _pendingCapture);
             _pendingCapture = null;
         }
+        if (_uiTest is not null)
+        {
+            StepUiTest(NowMs());
+        }
         var now = NowMs();
         if (_botProfile is not null)
         {
@@ -498,7 +505,7 @@ public partial class GameView : Node2D, IBoardFeed
     private bool InsideRing()
     {
         var c = _session.Run!.Schedule.RingCenterAt(_session.PlayMs);
-        return GetGlobalMousePosition().DistanceTo(new Vector2((float)c.X, (float)c.Y)) <= Constants.RingRadius;
+        return Pointer.DistanceTo(new Vector2((float)c.X, (float)c.Y)) <= Constants.RingRadius;
     }
 
     /// <summary>Exactly one ring sample per 1/60 s of play time, whatever the frame rate.</summary>
@@ -540,17 +547,18 @@ public partial class GameView : Node2D, IBoardFeed
             case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb:
                 if (_session.State == SessionState.Result)
                 {
-                    if (RerollOffered && RerollButton.HasPoint(GetGlobalMousePosition()))
+                    if (RerollOffered && RerollButton.HasPoint(Pointer))
                     {
                         _pressAtMs = (long)Time.GetTicksMsec();
                         _sfx?.Play(Sfx.Cue.Press);
                         Reroll();
                     }
-                    else if (AgainButton.HasPoint(GetGlobalMousePosition()))
+                    else if (AgainButton.HasPoint(Pointer))
                     {
                         if (_session.InStateMs >= Constants.ResultInputLockMs)
                         {
                             _sfx?.Play(Sfx.Cue.Press);
+                            _againAtMs = (long)Time.GetTicksMsec();
                         }
                         _session.Again(now);
                     }
@@ -783,7 +791,7 @@ public partial class GameView : Node2D, IBoardFeed
                         _sfx.Play(Sfx.Cue.Even, -2f);
                     }
                 }
-                var m = GetGlobalMousePosition();
+                var m = Pointer;
                 var hA = _session.InStateMs >= Constants.ResultInputLockMs && AgainButton.HasPoint(m);
                 var hN = RerollOffered && RerollButton.HasPoint(m);
                 if ((hA && !_hoverAgain) || (hN && !_hoverName))
@@ -969,6 +977,7 @@ public partial class GameView : Node2D, IBoardFeed
     private void OnRunFinished(RunResult result)
     {
         _resultAtMs = NowMs();
+        _printStamp = DateTime.Now.ToString("ddd d MMM  HH:mm", Inv).ToUpperInvariant(); // the printout's own date line
         var sw = System.Diagnostics.Stopwatch.StartNew();
         _painter = new FieldMapPainter(result);
         var painterMs = sw.Elapsed.TotalMilliseconds;
@@ -1146,6 +1155,151 @@ public partial class GameView : Node2D, IBoardFeed
         _pendingCapture = Path.Combine(_captureDir, string.Create(Inv, $"s{n}-{key}.png"));
     }
 
+    // ---------------- UI self-test (--selftest-ui DIR) ----------------
+    // Drives the real input handler with injected mouse events (like --selftest-keys does for keys) and saves a frame
+    // per state, so scripts/verify_ui_feedback.py can byte-compare idle vs hover vs press for every control.
+    // Injected, not a physical mouse: the pointer position is placed in code (Pointer), the clicks go through Godot's input.
+    private string? _uiTest;
+    private int _uiStep;
+    private long _uiStepAtMs;
+    private Vector2? _pointer;
+
+    private Vector2 Pointer => _pointer ?? GetGlobalMousePosition();
+
+    public void SelfTestUi(string dir) => _uiTest = dir;
+
+    private void UiShot(string name) => _pendingCapture = Path.Combine(_uiTest!, name + ".png");
+
+    private void UiNext()
+    {
+        _uiStep++;
+        _uiStepAtMs = NowMs();
+    }
+
+    private void UiClick(Vector2 at)
+    {
+        _pointer = at;
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at, GlobalPosition = at });
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = at, GlobalPosition = at });
+    }
+
+    private void FollowRing()
+    {
+        if (_session.State is not (SessionState.Countdown or SessionState.Playing) || _session.Run is null)
+        {
+            return;
+        }
+        var c = _session.Run.Schedule.RingCenterAt(_session.PlayMs);
+        _pointer = new Vector2((float)c.X, (float)c.Y);
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = _pointer.Value, GlobalPosition = _pointer.Value });
+    }
+
+    /// <summary>No flare on screen now or in the last <paramref name="ms"/> ms, so a click is a false alarm, not a late catch.</summary>
+    private bool QuietFor(int ms)
+    {
+        var t = _session.PlayMs;
+        for (var k = 0; k <= ms; k += 50)
+        {
+            if (t - k >= 0 && _session.Run!.Visible(t - k).Any())
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void StepUiTest(long now)
+    {
+        var s = _session.State;
+        var since = now - _uiStepAtMs;
+        FollowRing();
+        switch (_uiStep)
+        {
+            case 0 when s == SessionState.Attract && now - _attractSinceMs > 1_500:
+                _pointer = new Vector2(960, 700);
+                UiShot("ui-01-attract");
+                UiNext();
+                break;
+            case 1 when since > 200:
+                UiClick(new Vector2(960, 700));
+                UiNext();
+                break;
+            case 2 when s == SessionState.Countdown:
+                UiShot("ui-02-countdown");
+                GD.Print("UI start click -> Countdown PASS");
+                UiNext();
+                break;
+            case 3 when s == SessionState.Playing && _session.PlayMs > 12_000 && QuietFor(Constants.MaxResponseMs + 300):
+                UiClick(Pointer); // nothing is flashing: a false alarm
+                UiNext();
+                break;
+            case 4:
+                UiShot("ui-03-false-alarm");
+                UiNext();
+                break;
+            case 5 when s == SessionState.Playing && _session.PlayMs > 16_000 && _session.Run!.Visible(_session.PlayMs).Any(v => v.Alpha >= 1):
+                UiClick(Pointer); // a flare is up: a catch
+                UiNext();
+                break;
+            case 6:
+                UiShot("ui-04-catch");
+                UiNext();
+                break;
+            case 7 when s == SessionState.Result && _painter is not null && _session.InStateMs > Math.Max(Constants.ResultInputLockMs, (long)_painter.BloomEndMs) + 1_500:
+                _pointer = new Vector2(1100, 1060); // on the result screen, away from every control
+                UiNext();
+                break;
+            case 8 when since > 250:
+                UiShot("ui-05-result-idle");
+                UiNext();
+                break;
+            case 9 when since > 100:
+                _pointer = RerollButton.GetCenter();
+                UiNext();
+                break;
+            case 10 when since > 250:
+                UiShot("ui-06-reroll-hover");
+                UiNext();
+                break;
+            case 11 when since > 100:
+                if (RerollOffered)
+                {
+                    UiClick(RerollButton.GetCenter());
+                }
+                else
+                {
+                    GD.Print("UI reroll not offered SKIP");
+                }
+                UiNext();
+                break;
+            case 12:
+                UiShot("ui-07-reroll-press");
+                UiNext();
+                break;
+            case 13 when since > 400:
+                _pointer = AgainButton.GetCenter();
+                UiNext();
+                break;
+            case 14 when since > 250:
+                UiShot("ui-08-again-hover");
+                UiNext();
+                break;
+            case 15 when since > 100:
+                UiClick(AgainButton.GetCenter());
+                UiNext();
+                break;
+            case 16 when s == SessionState.Countdown:
+                UiShot("ui-09-again-press");
+                GD.Print("UI again click -> Countdown PASS");
+                UiNext();
+                break;
+            case 17 when since > 400:
+                GD.Print("UI DONE");
+                GetTree().Quit(0);
+                break;
+        }
+    }
+
     // ---------------- bot driver ----------------
     private void DriveBot(long now)
     {
@@ -1278,9 +1432,23 @@ public partial class GameView : Node2D, IBoardFeed
 
     private void DrawAttract(long now)
     {
-        // behind the title: today's best Field Map, or (before anyone has played) an example from a seeded bot run
-        (_bestMap ?? _exampleGhost).Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.2f, showNumerals: false, inset: false);
+        // behind the title: today's best Field Map, or (before anyone has played) an example from a seeded bot run.
+        // Clear zones keep every word on plain ground: no ghost spot sits under the title, the copy or the call to action
+        _attractClear ??=
+        [
+            new Rect2(0, 0, 1920, 96), // the header strip
+            TextZone(_display, "GLANCE", 360, 150),
+            TextZone(_body, "Keep your cursor in the ring. Click when amber flashes.", 470, 34),
+            TextZone(_body, "Which corner do you notice least?", 530, 28),
+            TextZone(_display, "CLICK TO START", 900, 56, 26),
+            new Rect2(520, 944, 880, 56), // the best-score line: its width follows the callsign
+        ];
+        (_bestMap ?? _exampleGhost).Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.2f, showNumerals: false, inset: false, clear: _attractClear);
         var t = (now - _attractSinceMs) / 1000f;
+        // the printout's header strip: what the test is, before anyone reads a word of instructions
+        Text(_display, "PERIPHERAL AWARENESS TEST  ·  60 SECONDS  ·  36 SCORED FLARES  ·  24 EDGE SPOTS ON 3 RINGS + 4 IN THE MINIMAP", new Vector2(40, 62), 26, Tokens.Muted, 1300, HorizontalAlignment.Left);
+        Text(_display, "OFFLINE  ·  NO ACCOUNT", new Vector2(1080, 62), 26, Tokens.Muted, 800, HorizontalAlignment.Right);
+        DrawLine(new Vector2(40, 80), new Vector2(1880, 80), Tokens.Rule, 2f);
         Text(_display, "GLANCE", new Vector2(0, 360), 150, Tokens.Ink, 1920);
         Text(_body, "Keep your cursor in the ring. Click when amber flashes.", new Vector2(0, 470), 34, Tokens.Ink, 1920);
         Text(_body, "Which corner do you notice least?", new Vector2(0, 530), 28, Tokens.Muted, 1920);
@@ -1308,16 +1476,29 @@ public partial class GameView : Node2D, IBoardFeed
         var breath = cta * (0.35f + (0.65f * (0.5f + (0.5f * Mathf.Sin(t * 2.4f)))));
         DrawLine(new Vector2(960 - (breath / 2), 918), new Vector2(960 + (breath / 2), 918), Tokens.Ink.WithAlpha(0.8f), 3f); // a breathing underline invites the click
         var best = _bestEntry;
-        var line = best is null
-            ? "First run sets today's score to beat"
-            : string.Create(Inv, $"Today's best  {best.Score}  ·  {best.Callsign}");
-        Text(_data, line, new Vector2(0, 980), 26, Tokens.Muted, 1920);
+        if (best is null)
+        {
+            Text(_body, "First run sets today's score to beat", new Vector2(0, 980), 28, Tokens.Muted, 1920);
+        }
+        else
+        {
+            // mono only for the measured number; the words stay in the body face
+            DrawRuns(980, (_body, "Today's best", 28, Tokens.Muted), (_data, best.Score.ToString(Inv), 30, Tokens.Ink), (_body, "·  " + best.Callsign, 28, Tokens.Muted));
+        }
         Text(_body, "made for the Cloud9 x JetBrains hackathon", new Vector2(1040, 1050), 20, Tokens.Muted, 840, HorizontalAlignment.Right);
         Text(_body, _bestMap is null ? "BACKGROUND: EXAMPLE FIELD MAP · simulated player (seeded bot)" : "BACKGROUND: today's best Field Map", new Vector2(40, 1050), 20, Tokens.Muted, 760, HorizontalAlignment.Left);
     }
 
     private void DrawCountdown()
     {
+        var pressAge = (long)Time.GetTicksMsec() - _againAtMs;
+        if (pressAge < 280)
+        {
+            var k = 1f - (pressAge / 280f);
+            var btn = new Rect2(AgainButton.Position + new Vector2(0, 2), AgainButton.Size);
+            DrawRect(btn, Tokens.After.WithAlpha(k));
+            Text(_display, "AGAIN", btn.Position + new Vector2(0, 55), 46, Tokens.Bg.WithAlpha(k), btn.Size.X);
+        }
         var ms = _session.InStateMs;
         var digit = 3 - (int)(ms / 1000);
         var frac = (ms % 1000) / 1000f;
@@ -1454,7 +1635,7 @@ public partial class GameView : Node2D, IBoardFeed
         Text(_data, string.Create(Inv, $"{r.RefreshHz:0.##} Hz rig  ·  seed {r.Seed}"), new Vector2(mapRight - 640, 108), 20, Tokens.Muted, 640, HorizontalAlignment.Right);
         DrawLine(new Vector2(MapArea.Position.X, 132), new Vector2(mapRight, 132), Tokens.Rule, 2f);
 
-        p.Draw(this, MapArea, t, _data, 1f, true, _display, string.Create(Inv, $"GLANCE  ·  {_callsign}  ·  seed {r.Seed}"), printHead: true);
+        p.Draw(this, MapArea, t, _data, 1f, true, _display, string.Create(Inv, $"{_callsign}  ·  {_printStamp}"), printHead: true);
 
         // the counted sentence under the map (red ink only for a named corner)
         var sentenceAlpha = Mathf.Clamp((t - p.BloomEndMs) / 400f, 0f, 1f);
@@ -1476,7 +1657,7 @@ public partial class GameView : Node2D, IBoardFeed
             // hover raises contrast; a press shifts the button 2 px and flashes amber (ui.md "every control answers")
             var pressed = pressAge < 160;
             var btn = pressed ? new Rect2(RerollButton.Position + new Vector2(0, 2), RerollButton.Size) : RerollButton;
-            var hoverName = !pressed && RerollButton.HasPoint(GetGlobalMousePosition());
+            var hoverName = !pressed && RerollButton.HasPoint(Pointer);
             if (pressed || hoverName)
             {
                 DrawRect(btn, pressed ? Tokens.After : Tokens.Ink);
@@ -1525,7 +1706,7 @@ public partial class GameView : Node2D, IBoardFeed
             Text(_data, "Edge speed —", new Vector2(x, 420), 34, Tokens.Muted, w, HorizontalAlignment.Left);
         }
 
-        var box = new Rect2(x, 494, w, 276);
+        var box = new Rect2(x, 494, w, 266);
         DrawRect(box, Tokens.Rule, false, 2f);
         Text(_display, "RELIABILITY", new Vector2(x + 22, 534), 26, Tokens.Muted, w, HorizontalAlignment.Left);
         Row(x, w, 578, "Flares caught", string.Create(Inv, $"{r.FlaresCaught} of 36"), Tokens.Ink);
@@ -1534,19 +1715,20 @@ public partial class GameView : Node2D, IBoardFeed
         Row(x, w, 698, "Ring time", string.Create(Inv, $"{r.Fix * 100:0}%"), Tokens.Ink);
         Row(x, w, 738, "Median reaction", r.Ranked && r.MedianReactionMs > 0 ? $"{r.MedianReactionMs} ms" : "—", Tokens.Ink);
 
+        DrawCorners(new Rect2(x, 776, w, 104), f, sentenceAlpha);
         if (_deltaLine is not null)
         {
-            DrawMultilineString(_body, new Vector2(x, 818), _deltaLine, HorizontalAlignment.Left, w, 22, 4, Tokens.Ink.WithAlpha(sentenceAlpha));
+            DrawMultilineString(_body, new Vector2(x, 904), _deltaLine, HorizontalAlignment.Left, w, 20, 3, Tokens.Ink.WithAlpha(sentenceAlpha));
         }
 
         // Again + the auto-reset ring
         var sinceResult = _session.InStateMs;
         var unlocked = sinceResult >= Constants.ResultInputLockMs;
-        var hover = unlocked && AgainButton.HasPoint(GetGlobalMousePosition());
+        var hover = unlocked && AgainButton.HasPoint(Pointer);
         var ink = Tokens.Ink.WithAlpha(unlocked ? 1f : 0.3f);
         if (hover)
         {
-            DrawRect(AgainButton, Tokens.After);
+            DrawRect(AgainButton, Tokens.Ink); // hover raises contrast; amber is kept for the press (and for noticed flares)
         }
         else
         {
@@ -1561,6 +1743,64 @@ public partial class GameView : Node2D, IBoardFeed
             DrawArc(rc, 26, -Mathf.Pi / 2, (-Mathf.Pi / 2) + (Mathf.Tau * remaining), 48, Tokens.Muted, 4f, true);
             Text(_body, "next", new Vector2(rc.X + 36, rc.Y - 2), 20, Tokens.Muted, 100, HorizontalAlignment.Left);
             Text(_body, "player", new Vector2(rc.X + 36, rc.Y + 20), 20, Tokens.Muted, 100, HorizontalAlignment.Left);
+        }
+    }
+
+    /// <summary>
+    /// The four corner counts behind the verdict, laid out like the screen: the counted sentence lists them in a fixed
+    /// order, this box puts each count in its own corner (the named one in red ink with its bracket).
+    /// </summary>
+    private void DrawCorners(Rect2 box, Finding f, float alpha)
+    {
+        DrawRect(box, Tokens.Rule, false, 2f);
+        Text(_display, "CORNERS", new Vector2(box.Position.X + 22, box.Position.Y + 42), 26, Tokens.Muted, 200, HorizontalAlignment.Left);
+        Text(_body, "caught / shown", new Vector2(box.Position.X + 22, box.Position.Y + 76), 22, Tokens.Muted, 220, HorizontalAlignment.Left);
+        var mini = new Rect2(box.End.X - 22 - 188, box.Position.Y + 12, 188, 80);
+        DrawRect(mini, Tokens.Rule.Lightened(0.12f), false, 2f);
+        DrawArc(mini.GetCenter(), 7f, 0, Mathf.Tau, 24, Tokens.Muted.WithAlpha(0.7f * alpha), 1.5f, true); // the ring sits at the centre
+        if (alpha <= 0f)
+        {
+            return;
+        }
+        for (var q = 0; q < 4; q++)
+        {
+            var corner = (Glance.Core.Corner)q;
+            var name = Geometry.CornerName(corner);
+            var top = name.StartsWith("upper", StringComparison.Ordinal);
+            var left = name.EndsWith("left", StringComparison.Ordinal);
+            var cc = f.Corners[q];
+            var named = f.Kind == FindingKind.Named && f.Corner == corner;
+            var col = named ? Tokens.Alert : f.Kind == FindingKind.TooFew ? Tokens.Muted : Tokens.Ink;
+            var y = top ? mini.Position.Y + 32 : mini.End.Y - 12;
+            Text(_data, string.Create(Inv, $"{cc.Hits}/{cc.Shown}"), new Vector2(left ? mini.Position.X + 12 : mini.Position.X, y), 26, col.WithAlpha(alpha), mini.Size.X - 12, left ? HorizontalAlignment.Left : HorizontalAlignment.Right);
+            if (named)
+            {
+                var at = new Vector2(left ? mini.Position.X : mini.End.X, top ? mini.Position.Y : mini.End.Y);
+                var dx = left ? 1f : -1f;
+                var dy = top ? 1f : -1f;
+                DrawLine(at, at + new Vector2(dx * 30, 0), Tokens.Alert.WithAlpha(alpha), 4f);
+                DrawLine(at, at + new Vector2(0, dy * 30), Tokens.Alert.WithAlpha(alpha), 4f);
+            }
+        }
+    }
+
+    /// <summary>A clear zone around a line of text centred on the 1920-wide canvas (ghost spots stay out of it).</summary>
+    private static Rect2 TextZone(Font font, string text, float baseline, int size, float pad = 16f)
+    {
+        var w = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+        return new Rect2(960 - (w / 2) - pad, baseline - (size * 0.82f) - pad, w + (2 * pad), size + (2 * pad));
+    }
+
+    /// <summary>Several runs of text in different faces, centred together on one baseline.</summary>
+    private void DrawRuns(float baseline, params (Font F, string T, int S, Color C)[] runs)
+    {
+        const float gap = 14f;
+        var widths = runs.Select(r => r.F.GetStringSize(r.T, HorizontalAlignment.Left, -1, r.S).X).ToArray();
+        var x = 960 - ((widths.Sum() + (gap * (runs.Length - 1))) / 2);
+        for (var i = 0; i < runs.Length; i++)
+        {
+            DrawString(runs[i].F, new Vector2(x, baseline), runs[i].T, HorizontalAlignment.Left, -1, runs[i].S, runs[i].C);
+            x += widths[i] + gap;
         }
     }
 
@@ -1596,7 +1836,7 @@ public partial class GameView : Node2D, IBoardFeed
         {
             return;
         }
-        var m = GetGlobalMousePosition();
+        var m = Pointer;
         DrawCircle(m, 5, Tokens.Ink, true, -1, true);
         DrawCircle(m, 11, Tokens.Ink.WithAlpha(0.5f), false, 1.5f, true);
     }
