@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="GLANCE — animated mark: a tracking ring with the cursor inside; three corner spots turn from grey to amber as their flares are noticed, the fourth is missed and marked in red ink.">
+<!-- STORYBOARD (dur 6s — must equal this file's single master dur)
+  0-10%   steady state: dark plate, ruled lines, the tracking ring (cursor inside) drifting at the centre, four grey unseen spots with dashes
+  10-25%  trigger:      a flare bursts at the upper-right spot (amber ring expands at 0.14) and the spot is noticed      data-story="beat-2"
+  25-55%  mechanism:    On a dark field of twenty-eight spots, each spot the player noticed turns from grey to amber, with its milliseconds.  (upper-left at 0.30, lower-left at 0.42 turn amber; the lower-right flare at 0.52 is missed, its spot stays grey)   data-story="beat-3"
+  55-80%  resolution:   red ink: an L-bracket draws itself round the missed lower-right corner (0.58-0.68) and stays      data-story="beat-4"
+  80-100% breathe + seam fade: amber halos breathe (0.80-0.94); every story layer fades 0.955-0.985 and the loop restarts on the poster
+-->
+  <title>GLANCE</title>
+  <style>
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+  <defs><filter id="ia-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter></defs>
+  <defs>
+    <clipPath id="ia-plate"><rect x="8" y="8" width="496" height="496" rx="104"/></clipPath>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="104" fill="var(--bg, #0E100F)" stroke="#2E332F" stroke-width="4"/>
+  <g clip-path="url(#ia-plate)" stroke="var(--rule, #262A27)" stroke-width="2">
+    <path d="M8 184H504M8 328H504M184 8V504M328 8V504" fill="none"/>
+  </g>
+  <circle cx="388" cy="124" r="24" fill="none" stroke="var(--primary, #666A66)" stroke-width="8"/><rect x="373" y="156" width="30" height="8" fill="var(--primary, #666A66)"/>
+  <circle cx="112" cy="112" r="17" fill="none" stroke="var(--primary, #666A66)" stroke-width="8"/><rect x="97" y="144" width="30" height="8" fill="var(--primary, #666A66)"/>
+  <circle cx="112" cy="400" r="17" fill="none" stroke="var(--primary, #666A66)" stroke-width="8"/><rect x="97" y="432" width="30" height="8" fill="var(--primary, #666A66)"/>
+  <circle cx="390" cy="384" r="17" fill="none" stroke="var(--primary, #666A66)" stroke-width="8"/><rect x="375" y="416" width="30" height="8" fill="var(--primary, #666A66)"/>
+  <g><animateTransform attributeName="transform" type="translate" values="0 0;10 -7;-7 6;5 9;0 0" keyTimes="0;0.25;0.5;0.75;1" dur="6s" repeatCount="indefinite"/>
+    <circle cx="236" cy="262" r="80" fill="none" stroke="#ECE7D6" stroke-width="22"/>
+    <circle cx="250" cy="252" r="11" fill="#ECE7D6"/>
+  </g>
+  <circle cx="388" cy="124" r="26" fill="none" stroke="#FFB020" stroke-width="10" opacity="0" data-story="beat-2"><animate attributeName="r" values="26;26;26;67.60000000000001;67.60000000000001" keyTimes="0;0.139;0.14;0.2;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;0.95;0;0" keyTimes="0;0.139;0.14;0.2;1" dur="6s" repeatCount="indefinite"/></circle>
+  <circle cx="112" cy="112" r="20" fill="none" stroke="#FFB020" stroke-width="10" opacity="0" data-story="beat-2"><animate attributeName="r" values="20;20;20;52;52" keyTimes="0;0.289;0.29;0.35;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;0.95;0;0" keyTimes="0;0.289;0.29;0.35;1" dur="6s" repeatCount="indefinite"/></circle>
+  <circle cx="112" cy="400" r="20" fill="none" stroke="#FFB020" stroke-width="10" opacity="0" data-story="beat-2"><animate attributeName="r" values="20;20;20;52;52" keyTimes="0;0.409;0.41;0.47;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;0.95;0;0" keyTimes="0;0.409;0.41;0.47;1" dur="6s" repeatCount="indefinite"/></circle>
+  <circle cx="390" cy="384" r="20" fill="none" stroke="#FFB020" stroke-width="10" opacity="0" data-story="beat-2"><animate attributeName="r" values="20;20;20;52;52" keyTimes="0;0.509;0.51;0.57;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;0.95;0;0" keyTimes="0;0.509;0.51;0.57;1" dur="6s" repeatCount="indefinite"/></circle>
+  <g opacity="0" data-story="beat-5" filter="url(#ia-glow)"><animate attributeName="opacity" values="0;0;0.9;0.35;0.85;0;0" keyTimes="0;0.78;0.83;0.88;0.93;0.985;1" dur="6s" repeatCount="indefinite"/>
+    <circle cx="388" cy="124" r="64" fill="#FFB020"/><circle cx="112" cy="112" r="36" fill="#FFB020"/><circle cx="112" cy="400" r="36" fill="#FFB020"/>
+  </g>
+  <g transform="translate(388 124)"><g opacity="0" data-story="beat-2"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.15;0.162;0.955;0.985;1" dur="6s" repeatCount="indefinite"/><rect x="-17" y="30" width="34" height="12" fill="#0E100F"/><g><animateTransform attributeName="transform" type="scale" values="0.4;0.4;1.3;1;1" keyTimes="0;0.15;0.164;0.19;1" dur="6s" repeatCount="indefinite"/><circle r="50" fill="#FFB020"/></g></g></g>
+  <g transform="translate(112 112)"><g opacity="0" data-story="beat-3"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.3;0.312;0.955;0.985;1" dur="6s" repeatCount="indefinite"/><rect x="-17" y="30" width="34" height="12" fill="#0E100F"/><g><animateTransform attributeName="transform" type="scale" values="0.4;0.4;1.3;1;1" keyTimes="0;0.3;0.314;0.34;1" dur="6s" repeatCount="indefinite"/><circle r="30" fill="#FFB020"/></g></g></g>
+  <g transform="translate(112 400)"><g opacity="0" data-story="beat-3"><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.42;0.432;0.955;0.985;1" dur="6s" repeatCount="indefinite"/><rect x="-17" y="30" width="34" height="12" fill="#0E100F"/><g><animateTransform attributeName="transform" type="scale" values="0.4;0.4;1.3;1;1" keyTimes="0;0.42;0.434;0.46;1" dur="6s" repeatCount="indefinite"/><circle r="30" fill="#FFB020"/></g></g></g>
+  <path d="M446 340V446H340" pathLength="100" fill="none" stroke="#E5484D" stroke-width="22" stroke-linecap="square" stroke-dasharray="100" stroke-dashoffset="100" opacity="0" data-story="beat-4"><animate attributeName="stroke-dashoffset" values="100;100;0;0" keyTimes="0;0.58;0.68;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.58;0.585;0.955;0.985;1" dur="6s" repeatCount="indefinite"/></path>
+</svg>

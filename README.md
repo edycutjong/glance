@@ -1,5 +1,9 @@
 # GLANCE
 
+<p align="center">
+  <img src="docs/assets/readme-hero-animated.svg" alt="GLANCE — a 60-second booth game about noticing flares at the edge of the screen. On a dark field of twenty-eight spots, each spot the player noticed turns from grey to amber, with its milliseconds. The banner plays one flare in its own top-left corner while you watch the ring, then shows the Field Map of the fixed demo bot run, seed 20261226, which earned the even-field line." width="100%">
+</p>
+
 A 60-second booth game about noticing what happens at the edge of the screen. Keep your cursor in a drifting ring,
 click when amber flashes in the periphery, and get a **Field Map** of which corner you noticed least. Beside the
 play screen, a **second-screen leaderboard runs with no network at all**. Original IP, built in Godot 4 (C#, .NET 10).
