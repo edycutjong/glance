@@ -132,6 +132,11 @@ public partial class GameView : Node2D, IBoardFeed
     /// <summary>Save PNG frames of each screen (attract, countdown, play, bloom, result) into a directory (windowed only).</summary>
     public void CaptureTo(string dir) => _captureDir = dir;
 
+    private double _lingerSeconds;
+
+    /// <summary>A bot run stays in attract this long after its last session, then quits (b-roll recording).</summary>
+    public void LingerAfterLoop(double seconds) => _lingerSeconds = seconds;
+
     /// <summary>After the bot's sessions: press every operator key through Godot's input pipeline and check its effect.</summary>
     public void SelfTestKeys(string exportDir) => _keyTest = exportDir;
 
@@ -939,6 +944,10 @@ public partial class GameView : Node2D, IBoardFeed
                     if (_keyTest is not null && _mismatches == 0)
                     {
                         _keyStep = 0; // the operator-key self-test runs next, then quits
+                    }
+                    else if (_lingerSeconds > 0 && _mismatches == 0)
+                    {
+                        GetTree().CreateTimer(_lingerSeconds).Timeout += () => GetTree().Quit(0);
                     }
                     else if (_captureDir is not null && !_headless && _mismatches == 0)
                     {

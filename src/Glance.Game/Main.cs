@@ -39,6 +39,9 @@ public partial class Main : Node2D
     private bool _single;
     private int _secondScreen = -2; // -2 = auto
     private string? _keyTestDir;
+    private string? _recordDir;
+    private double _lingerSeconds;
+    private Window? _boardWindow;
 
     public override void _Ready()
     {
@@ -108,6 +111,14 @@ public partial class Main : Node2D
                 case "--dump-sfx" when i + 1 < args.Length:
                     _dumpSfx = args[++i];
                     break;
+                case "--record" when i + 1 < args.Length:
+                    // b-roll: save the second screen every frame (run with --fixed-fps 60 and --write-movie for the play window)
+                    _recordDir = args[++i];
+                    break;
+                case "--linger" when i + 1 < args.Length:
+                    // a bot run stays in attract this many seconds after its last session before it quits
+                    _lingerSeconds = double.Parse(args[++i], CultureInfo.InvariantCulture);
+                    break;
                 case "--frames" when i + 1 < args.Length:
                     _targetFrames = int.Parse(args[++i], CultureInfo.InvariantCulture);
                     break;
@@ -163,8 +174,18 @@ public partial class Main : Node2D
                 Directory.CreateDirectory(_keyTestDir);
                 game.SelfTestKeys(_keyTestDir);
             }
+            if (_lingerSeconds > 0)
+            {
+                game.LingerAfterLoop(_lingerSeconds);
+            }
             AddChild(game);
             MountBoard(game);
+            if (_recordDir is not null)
+            {
+                var recorder = new FrameRecorder(_recordDir) { Name = "FrameRecorder", StateOf = () => game.State.ToString() };
+                recorder.Watch(GetViewport(), _boardWindow);
+                AddChild(recorder);
+            }
             if (_frameCsv is not null)
             {
                 var probe = new FrameProbe(_frameCsv) { Name = "FrameProbe", StateOf = () => game.State.ToString() };
@@ -261,12 +282,13 @@ public partial class Main : Node2D
             ContentScaleSize = new Vector2I(1920, 1080),
             ContentScaleMode = Window.ContentScaleModeEnum.CanvasItems,
             ContentScaleAspect = Window.ContentScaleAspectEnum.Keep,
-            Size = _booth && !_windowed ? size : _captureDir is not null ? new Vector2I(1920, 1080) : new Vector2I(960, 540),
+            Size = _booth && !_windowed ? size : _captureDir is not null || _recordDir is not null ? new Vector2I(1920, 1080) : new Vector2I(960, 540),
             Position = origin + (_booth && !_windowed ? Vector2I.Zero : new Vector2I(40, 60)),
         };
         window.CloseRequested += () => GD.Print("BOARD close ignored (operator quits with Ctrl+Shift+Q)");
         window.AddChild(board);
         AddChild(window);
+        _boardWindow = window;
         window.Show();
         if (_booth && !_windowed)
         {
