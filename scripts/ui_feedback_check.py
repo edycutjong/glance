@@ -1,5 +1,5 @@
 """Compare the --selftest-ui frames: each control's crop must change on hover and on press; presses answer in ink
-(no amber: #FFB020 is only for a noticed flare, as in the catch pulse). Prints one PASS/FAIL line per check; exit 1 on any FAIL."""
+(no amber: #FFB020 is kept for flares and catches, as in the catch pulse). Prints one PASS/FAIL line per check; exit 1 on any FAIL."""
 import re
 import sys
 from pathlib import Path
@@ -70,7 +70,7 @@ if idle and rh:
     n = changed(idle, rh, REROLL)
     check("NEW NAME hover changes the button", n > 500, f"{n} px of {(REROLL[2]-REROLL[0])*(REROLL[3]-REROLL[1])} changed")
 if rh and rp:
-    # a press dims the fill and rings the button in ink, 2 px down; amber is only for a noticed flare (design.md --after)
+    # a press dims the fill and rings the button in ink, 2 px down; amber is kept for flares and catches
     box = grow(REROLL, 9)
     n, a = changed(rh, rp, box), amber(rp, box)
     check("NEW NAME press dims and rings the button in ink, no amber", n > 500 and a < 40, f"{n} px changed vs hover · {a} amber px")

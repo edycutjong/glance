@@ -3,7 +3,7 @@ using System.Text;
 
 namespace Glance.Core;
 
-/// <summary>What the corner glyph on a leaderboard row shows (ui.md "Leaderboard").</summary>
+/// <summary>What the corner glyph on a leaderboard row shows.</summary>
 public enum GlyphKind
 {
     /// <summary>The evidence rule named a least-noticed corner: that wedge is drawn in red ink.</summary>

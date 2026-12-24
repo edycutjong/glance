@@ -488,7 +488,7 @@ public partial class GameView : Node2D, IBoardFeed
         }
         if (InlineBoard is not null)
         {
-            // single-screen booths: the board only between runs, never during play (ui.md)
+            // single-screen booths: the board only between runs, never during play
             // and not before today's first score: until then the attract screen (sentence + live demo) teaches the task
             InlineBoard.Visible = _inlineWanted && _session.State == SessionState.Attract && (_store?.TodayCount ?? 0) > 0;
         }
@@ -1521,7 +1521,7 @@ public partial class GameView : Node2D, IBoardFeed
         {
             var k = 1f - (pressAge / 280f);
             var btn = new Rect2(AgainButton.Position + new Vector2(0, 2), AgainButton.Size);
-            DrawRect(btn, Tokens.Muted.WithAlpha(k)); // the press: dimmed fill + ink ring, never amber (amber = a noticed flare)
+            DrawRect(btn, Tokens.Muted.WithAlpha(k)); // the press: dimmed fill + ink ring, never amber (amber = flares and catches)
             DrawRect(btn.Grow(6), Tokens.Ink.WithAlpha(k), false, 3f);
             Text(_display, "AGAIN", btn.Position + new Vector2(0, 55), 46, Tokens.Bg.WithAlpha(k), btn.Size.X);
         }
@@ -1680,7 +1680,7 @@ public partial class GameView : Node2D, IBoardFeed
         if (RerollOffered || pressAge < 160)
         {
             // hover raises contrast (ink fill); a press shifts the button 2 px, dims the fill and rings it in ink
-            // (ui.md "every control answers"; amber is only for a noticed flare, design.md --after)
+            // (every control answers; amber is kept for flares and catches)
             var pressed = pressAge < 160;
             var btn = pressed ? new Rect2(RerollButton.Position + new Vector2(0, 2), RerollButton.Size) : RerollButton;
             var hoverName = !pressed && RerollButton.HasPoint(Pointer);
@@ -1759,7 +1759,7 @@ public partial class GameView : Node2D, IBoardFeed
         var ink = Tokens.Ink.WithAlpha(unlocked ? 1f : 0.3f);
         if (hover)
         {
-            DrawRect(AgainButton, Tokens.Ink); // hover raises contrast; a press dims and rings it (amber is kept for noticed flares)
+            DrawRect(AgainButton, Tokens.Ink); // hover raises contrast; a press dims and rings it (amber is kept for flares and catches)
         }
         else
         {

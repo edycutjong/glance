@@ -126,7 +126,7 @@ public partial class LeaderboardView : Node2D
         }
         // the just-saved run lands in the table (row, run count, BEAT THIS, the room) only when its delayed map has
         // finished painting and JUST IN shows the score: reloading at run end would give the ending away while the
-        // queue still watches the map fill in (P4 QA r1). A first load, an archive or a rename outside a paint loads at once.
+        // queue still watches the map fill in. A first load, an archive or a rename outside a paint loads at once.
         if (_feed.BoardVersion != _version && (_version < 0 || _feed.LiveNow.Mode != LiveMode.Painting))
         {
             Reload();
@@ -246,7 +246,7 @@ public partial class LeaderboardView : Node2D
         var now = Now();
         var reduced = _feed.ReducedMotion;
         DrawRect(new Rect2(0, 0, 1920, 1080), Tokens.Bg);
-        // no ghost of the day's best map behind the table any more: with the panel covering its right side it read as smudges (P4 QA r1)
+        // no ghost of the day's best map behind the table any more: with the panel covering its right side it read as smudges
         var sk = FieldMapPainter.Ease(_stageK);
         // header
         Text(_display, "GLANCE", new Vector2(TableLeft, 104), 88, Tokens.Ink, 400, HorizontalAlignment.Left);
@@ -448,7 +448,7 @@ public partial class LeaderboardView : Node2D
             {
                 Text(_body, "Nobody. You're next:", new Vector2(PanelLeft, 566), 40, Tokens.Ink, w, HorizontalAlignment.Left);
                 Text(_body, "click the other screen to start.", new Vector2(PanelLeft, 614), 32, Tokens.Muted, w, HorizontalAlignment.Left);
-                DrawRoom(w, 652, compact: false);
+                DrawRoom(w, 636, compact: false);
             }
             DrawLegend(w);
         }
@@ -499,7 +499,7 @@ public partial class LeaderboardView : Node2D
         DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * frac, bar.Size.Y)), Tokens.Ink.WithAlpha(0.8f));
         var secs = (int)(live.CursorMs / 1000);
         Text(_data, string.Create(Inv, $"0:{secs:00} of 1:00  ·  {caught} caught"), new Vector2(PanelLeft, area.End.Y + 64), 30, Tokens.Ink, w - 24, HorizontalAlignment.Left);
-        Text(_body, "painted 10 s late, so it can't help the player", new Vector2(PanelLeft, area.End.Y + 104), 26, Tokens.Muted, w - 24, HorizontalAlignment.Left);
+        Text(_body, "painted 10 s late: not live feedback", new Vector2(PanelLeft, area.End.Y + 104), 26, Tokens.Muted, w - 24, HorizontalAlignment.Left);
     }
 
     private static Rect2 PanelMapArea(float w) => new(PanelLeft, 520, w - 24, (w - 24) * 9f / 16f);
@@ -561,7 +561,7 @@ public partial class LeaderboardView : Node2D
             DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * frac, bar.Size.Y)), Tokens.Ink.WithAlpha(0.8f));
             var secs = (int)(live.CursorMs / 1000);
             Text(_data, string.Create(Inv, $"0:{secs:00} of 1:00  ·  {caught} caught"), new Vector2(map.Position.X, map.End.Y + 70), 34, Tokens.Ink.WithAlpha(ta), map.Size.X, HorizontalAlignment.Left);
-            Text(_body, "10 s late, so it can't help the player", new Vector2(map.Position.X, map.End.Y + 68), 28, Tokens.Muted.WithAlpha(ta), map.Size.X, HorizontalAlignment.Right);
+            Text(_body, "10 s late: not live feedback", new Vector2(map.Position.X, map.End.Y + 68), 28, Tokens.Muted.WithAlpha(ta), map.Size.X, HorizontalAlignment.Right);
             LiveKey(map, ta);
         }
         else if (justIn is not null && now - _feed.JustInAtMs < JustInMs && (live.Mode == LiveMode.Holding || !playing))
@@ -643,6 +643,8 @@ public partial class LeaderboardView : Node2D
         var r = compact ? 44f : 56f;
         var c = new Vector2(PanelLeft + r + 4, top + (compact ? 70 : 132));
         var max = Math.Max(1, room.NamedPerCorner.Max());
+        // a faint full-size ring: each wedge reads as filled to its share of runs, not as a broken pie
+        DrawArc(c, r, 0f, Mathf.Tau, 72, Tokens.Rule, 2f, true);
         const float gap = 0.09f;
         for (var q = 0; q < 4; q++)
         {
@@ -678,7 +680,7 @@ public partial class LeaderboardView : Node2D
                 {
                     rates = string.Create(Inv, $"{there * 100:0}% there, {elsewhere * 100:0}% elsewhere");
                 }
-                Text(_body, rates, new Vector2(x, y0 + 74), 28, Tokens.Muted, tw, HorizontalAlignment.Left);
+                Text(_body, rates, new Vector2(x, y0 + 72), 28, Tokens.Muted, tw, HorizontalAlignment.Left);
             }
         }
         else
