@@ -16,12 +16,14 @@ Made for the Cloud9 x JetBrains hackathon, Category 3 (Event Mini Game).
 
 ## See it play
 <p align="center">
-  <img src="docs/broll.gif" width="880" alt="Twelve seconds of one real GLANCE session, both screens. The attract screen dives into its ring; the run plays: a drifting ring at the centre, amber flares at the edge of the screen, an amber pulse where a flare was caught. The play screen slides left and the second screen slides in beside it: the leaderboard, with a LIVE panel painting the same run 10 seconds late. The run ends: MELLOW-FINCH lands at number 6 of 7 on the board while the Field Map blooms spot by spot, ending on EVEN FIELD and a score of 487. It loops back to the attract screen. Captions: stay on the ring; click when amber flashes; the second screen paints it live; which corner did you notice least? Fine print: bot run (seed 20261226), real frames at real speed, cut together.">
+  <img src="docs/broll.gif" width="880" alt="Twelve seconds of one real GLANCE session on both screens: amber flares at the edge of the play screen and an amber pulse for each catch; the second screen beside it painting the same run 10 seconds behind; then the Field Map, which names lower right as the least-noticed corner. A bot built to miss the lower right played it (seed 20261227).">
 </p>
 
-One real session, cut to 12 seconds at real speed: the demo bot run (seed 20261226, score 487) on a board that already
-holds six earlier bot runs. No person played it. The game saved both windows on every frame (`--record`, fixed 60 fps);
-[`scripts/record-broll.sh`](scripts/record-broll.sh) records, [`scripts/broll.sh`](scripts/broll.sh) cuts.
+One real session, cut to 12 seconds at real speed, on both screens: a run of the bot built to miss the lower right
+(seed 20261227, score 499), on a board that already holds six earlier bot runs. No person played it. The game saved
+both windows on every frame at a fixed 60 fps (`--record`); [`scripts/record-broll.sh`](scripts/record-broll.sh)
+records, [`scripts/broll.sh`](scripts/broll.sh) cuts. Seed 20261227 is the first after the demo run's seed whose run
+names a corner; this bot's runs name lower right in 72.6% of cases (`bench/finding-calibration.md`).
 
 ## What you get
 - **One loop, start to finish:** attract screen → 3-2-1 → 60 s run → Field Map result → reset to attract. One input (the mouse), no tutorial.
@@ -76,7 +78,7 @@ The release binaries are **not signed or notarised**; your OS will warn.
 - **Linux:** `chmod +x GLANCE.x86_64`, keep the `.pck` and the `data_Glance.Game_linuxbsd_x86_64` folder beside it. The .NET runtime is bundled but needs **libicu** (installed on any normal desktop; a bare container needs `apt install libicu`, e.g. `libicu74` on Ubuntu 24.04), plus the usual X11/GL/ALSA libraries.
 
 ## Measured results
-Each line names the file that holds the output; the proof files carry the commit they were produced at (`573de8e` for the offline and persistence runs, `5684f79` for the export, second-screen, loop and test outputs); `src/` is identical across them (`git diff 573de8e HEAD -- src` is empty); the `verify_*` scripts were tightened afterwards. Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10, **with other jobs running on it** (see the soak file).
+Each line names the file that holds the output; the proof files carry the commit they were produced at (`573de8e` for the offline and persistence runs, `5684f79` for the export, second-screen, loop and test outputs); `src/` is identical across those two commits (`git diff 573de8e 5684f79 -- src` is empty); the `verify_*` scripts were tightened afterwards. Later commits changed `src/Glance.Game` for the b-roll: the `--record` and `--linger` options, catch feedback (pulse and sound) for bot clicks, and the second screen's animations reading the game's clock instead of the wall clock (the same at a booth; it matters only in a fixed-fps recording). After those, `scripts/loop.sh 3` (3 sessions, session 1 = `bench/demo-run.json`, key self-test) and the 238 unit tests passed again; the other proofs below were not re-run. Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10, **with other jobs running on it** (see the soak file).
 
 | What | Result | Where |
 |---|---|---|
