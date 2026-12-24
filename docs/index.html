@@ -81,14 +81,14 @@ a { color: inherit; }
 .strip nav a:active { color: var(--after); }
 
 /* ---------- hero ---------- */
-.hero { position: relative; padding: 56px 0 40px; overflow: hidden; }
-.eyebrow { font: 500 19px/1.3 var(--font-display); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
-h1 { font: 800 clamp(56px, 8.6vw, 124px)/.92 var(--font-display); text-transform: uppercase; letter-spacing: .005em; margin: 0 0 24px; max-width: 11ch; }
+.hero { position: relative; padding: 40px 0 40px; overflow: hidden; }
+.eyebrow { font: 500 19px/1.3 var(--font-display); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
+h1 { font: 800 clamp(56px, 7vw, 104px)/.92 var(--font-display); text-transform: uppercase; letter-spacing: .005em; margin: 0 0 22px; max-width: 20ch; }
 h1 .q { color: var(--muted); }
-.lede { font-size: 21px; max-width: 60ch; margin: 0 0 28px; }
+.lede { font-size: 21px; max-width: 74ch; margin: 0 0 24px; }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .fine { font-size: 15px; color: var(--muted); max-width: 70ch; margin: 0; }
-.booth { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: end; }
+.booth { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: end; }
 .screen { position: relative; margin: 0; }
 .screen .bezel { border: 2px solid var(--rule); background: #050605; padding: 10px; border-radius: 6px; box-shadow: 0 30px 60px rgba(0,0,0,.45); transition: transform var(--t-med) var(--ease), border-color var(--t-med); }
 .screen:hover .bezel { transform: translateY(-3px); border-color: #3a3f3b; }
@@ -153,6 +153,7 @@ ol.do strong { display: block; font-size: 19px; margin-bottom: 4px; }
 .os b { font-family: var(--font-display); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
 code, .cmd { font-family: var(--font-data); font-size: 15px; }
 p code, li code, div > code { background: var(--raise); border: 1px solid var(--rule); padding: 1px 6px; overflow-wrap: anywhere; }
+code.nb { white-space: nowrap; }
 .cmd { position: relative; display: block; background: var(--raise); border: 1px solid var(--rule); padding: 14px 104px 14px 16px; white-space: pre; overflow-x: auto; line-height: 1.7; margin: 10px 0 0; }
 .copy { position: absolute; top: 8px; right: 8px; padding: 8px 12px; font: 600 16px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; background: var(--bg); color: var(--muted); border: 1px solid var(--rule); cursor: pointer; transition: color var(--t-fast), border-color var(--t-fast), transform var(--t-fast); }
 .copy:hover { color: var(--ink); border-color: var(--ink); }
@@ -194,6 +195,9 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
 
 @media (max-width: 900px) {
   .booth, .steps, .anatomy, .setup, .states, .proof { grid-template-columns: 1fr; }
+  .cmd { padding: 52px 14px 12px; font-size: 13px; }
+  .pin { width: 22px; height: 22px; font-size: 13px; border-width: 1.5px; }
+  .pin.hot { transform: translate(-50%, -50%) scale(1.25); }
   .sec-head { grid-template-columns: 1fr; gap: 8px; }
   .strip nav { display: none; }
   .hero { padding-top: 36px; }
@@ -303,14 +307,14 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
               <div><b>Linux</b> <code>chmod +x GLANCE.x86_64</code>; keep the <code>.pck</code> and data folder beside it; needs libicu.</div>
             </div>
           </li>
-          <li><strong>Plug in the second monitor, then start GLANCE</strong>A release build starts as the fullscreen booth kiosk and opens the board on the second monitor by itself (<code>--second-screen N</code> picks one). For a first look, add <code>--windowed</code>. The fullscreen path has not been run on a real display yet.</li>
+          <li><strong>Plug in the second monitor, then start GLANCE</strong>A release build starts as the fullscreen booth kiosk and opens the board on the second monitor by itself (<code class="nb">--second-screen N</code> picks one). For a first look, add <code class="nb">--windowed</code>. The fullscreen path has not been run on a real display yet.</li>
           <li><strong>One monitor works too</strong>After the day's first run the leaderboard shows on the same screen between runs; F2 hides or shows it.</li>
           <li><strong>Keep the screens awake</strong>GLANCE does not stop display sleep or screensavers: turn them off on the booth machine.</li>
         </ol>
       </div>
       <div>
         <div class="diagram">
-          <svg viewBox="0 0 560 300" role="img" aria-labelledby="dgt">
+          <svg viewBox="0 0 560 318" role="img" aria-labelledby="dgt">
             <title id="dgt">Booth layout seen from above: the player sits at arm's length from the play screen; the second screen faces the queue.</title>
             <rect x="150" y="120" width="260" height="70" fill="none" stroke="#262A27" stroke-width="2"/>
             <text x="280" y="160" fill="#8E9087" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="16" letter-spacing="1.5" text-anchor="middle">TABLE</text>
@@ -323,7 +327,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
             <g fill="none" stroke="#666A66" stroke-width="2"><circle cx="470" cy="60" r="11"/><circle cx="505" cy="78" r="11"/><circle cx="440" cy="40" r="11"/><circle cx="520" cy="112" r="11"/></g>
             <text x="476" y="20" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="15" text-anchor="middle">the queue</text>
             <line x1="392" y1="228" x2="478" y2="122" stroke="#666A66" stroke-width="1.5" stroke-dasharray="4 5"/>
-            <text x="300" y="290" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="15" text-anchor="middle">board text is sized to read from about 3 m (a design target, not yet tried at a booth)</text>
+            <text x="280" y="288" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="15" text-anchor="middle"><tspan x="280">board text is sized to read from about 3 m</tspan><tspan x="280" dy="20">(a design target, not yet tried at a booth)</tspan></text>
           </svg>
           <p>The second screen faces the people waiting. The play window keeps the cursor inside it during a run, so a fast reach for an edge cannot slide onto the board.</p>
         </div>
@@ -341,7 +345,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
               <tr><td>Ctrl+Shift+Q</td><td>quit (exit code 0, so the watchdog stops too)</td></tr>
             </tbody>
           </table>
-          <p class="note">Scores live in the Godot user folder (macOS <code>~/Library/Application Support/Godot/app_userdata/GLANCE/glance/</code>) or in <code>--data-dir</code>. The Linux and Windows locations are Godot's standard ones and were not checked on those systems.</p>
+          <p class="note">Scores live in the Godot user folder (macOS <code>~/Library/Application Support/Godot/app_userdata/GLANCE/glance/</code>) or in <code class="nb">--data-dir</code>. The Linux and Windows locations are Godot's standard ones and were not checked on those systems.</p>
         </div>
       </div>
     </div>
@@ -431,10 +435,14 @@ scripts/booth-run.sh --second-screen 1</div>
   const toy = document.getElementById('toy');
   let shown = 0, caught = 0, timer = null, running = false;
   const edgePoint = () => {
-    const w = hero.clientWidth, h = hero.clientHeight, m = 26;
+    // only the part of the hero that is on screen: a flare below the fold would be scored but never seen
+    const r = hero.getBoundingClientRect(), w = hero.clientWidth, m = 26;
+    const top = Math.max(0, -r.top) + m + 70; // clear of the header strip
+    const bottom = Math.min(hero.clientHeight, innerHeight - r.top) - m;
     const side = Math.floor(Math.random() * 4);
     const along = 0.12 + Math.random() * 0.76;
-    return side === 0 ? [m, h * along] : side === 1 ? [w - m, h * along] : side === 2 ? [w * along, m + 70] : [w * along, h - m];
+    const y = top + ((bottom - top) * along);
+    return side === 0 ? [m, y] : side === 1 ? [w - m, y] : side === 2 ? [w * along, top] : [w * along, bottom];
   };
   const blink = () => {
     const [x, y] = edgePoint();
