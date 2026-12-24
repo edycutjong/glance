@@ -26,7 +26,7 @@
 <link rel="preload" href="fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/atkinson-hyperlegible-regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* Tokens: the same values the game draws with (Tokens.cs). Amber is for flares and catches. */
+/* Tokens: the same values the game draws with (Tokens.cs). Amber is the flare and catch colour (and the logo dot). */
 @font-face { font-family: "Big Shoulders Display"; src: url("fonts/big-shoulders-display.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
@@ -113,9 +113,9 @@ h1 .q { color: var(--alert); } /* red ink = the least-noticed corner, as on the 
 .stage-ring::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
 .stage-tick { width: 3px; height: 16px; margin-top: 8px; background: var(--alert); opacity: 0; transition: opacity 80ms linear; }
 .stage-tick.on { opacity: 1; }
-.stage-say { margin: 14px 0 0; min-height: 3em; font-size: 16px; color: var(--muted); text-align: center; max-width: 36ch; }
+.stage-say { margin: 14px 0 0; min-height: 3em; font-size: 16px; color: var(--muted); text-align: center; max-width: min(36ch, calc(100vw - 40px)); }
 .stage-say.nothing { color: var(--alert); }
-.stage-result { position: relative; width: min(760px, 92vw); max-height: 94vh; overflow: auto; }
+.stage-result { position: relative; width: min(760px, 92vw); max-height: 94vh; overflow: auto; padding: 6px; } /* room for the buttons' focus ring */
 .stage-kick { margin: 0; font: 500 17px/1.2 var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .stage-head { margin: 6px 0 4px; font: 800 clamp(38px, 7vw, 76px)/.95 var(--font-display); text-transform: uppercase; color: var(--ink); }
 .stage-head:focus { outline: none; }
@@ -139,7 +139,7 @@ h1 .q { color: var(--alert); } /* red ink = the least-noticed corner, as on the 
 .flare { position: fixed; z-index: 60; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--after); box-shadow: 0 0 18px 4px rgba(255,176,32,.45); opacity: 0; pointer-events: none; transition: opacity 50ms linear; }
 .flare.on { opacity: 1; }
 .flare.caught { animation: caught 460ms var(--ease) forwards; }
-@keyframes caught { from { opacity: 1; transform: scale(1); background: transparent; box-shadow: 0 0 0 3px var(--after); } to { opacity: 0; transform: scale(2.4); background: transparent; box-shadow: 0 0 0 2px var(--after); } }
+@keyframes caught { 0% { opacity: 1; transform: scale(1); background: transparent; box-shadow: 0 0 0 3px var(--after); } 55% { opacity: .95; transform: scale(1.9); background: transparent; box-shadow: 0 0 0 3px var(--after); } 100% { opacity: 0; transform: scale(2.4); background: transparent; box-shadow: 0 0 0 2px var(--after); } }
 .m-map { display: none; }
 
 /* ---------- sections ---------- */
@@ -241,7 +241,6 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
   .cmd { padding: 60px 14px 12px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .try { grid-template-columns: 1fr; }
   .try-map, .try-out { grid-column: 1; }
-  .try-map { width: 100%; max-width: 320px; }
   .m-map { display: block; margin: 0 0 22px; }
   .m-map img { display: block; width: 100%; height: auto; border: 2px solid var(--rule); }
   .plate { --gut: 32px; position: relative; top: auto; }
@@ -265,7 +264,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
     <a class="mark" href="#top" aria-label="GLANCE, back to top">GLANCE<span class="dot" aria-hidden="true"></span></a>
     <span class="tag">Booth kit</span>
     <nav aria-label="Sections">
-      <a href="#how">How it plays</a>
+      <a href="#how">How it plays</a><a href="#trains">What it measures</a>
       <a href="#setup">Set up a booth</a>
       <a href="#board">Second screen</a>
       <a href="#proof">Proof</a>
@@ -315,7 +314,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
           </svg>
           <figcaption>amber = caught, with your reaction in ms · red brackets = missed</figcaption>
         </figure>
-        <p class="stage-note">Four flares can’t name a corner: a real run scores 36 flares and names a corner only when its count clears p &lt; 0.01.</p>
+        <p class="stage-note">Four flares can’t name a corner: a real run scores 36 flares and names a corner only when its count clears p&nbsp;&lt;&nbsp;0.01.</p>
         <div class="stage-act"><button type="button" class="btn" id="try-again">Again</button><button type="button" class="btn btn-quiet" id="try-close">Close</button></div>
       </div>
     </div>
@@ -517,7 +516,7 @@ scripts/booth-run.sh --second-screen 1</div>
     b.addEventListener('blur', () => light(null));
   });
 
-  // try the edge: four flares, one near each corner of the screen, answered like the game (one input, no aiming):
+  // try the edge: four flares, one near each corner of the window, answered like the game (one input, no aiming):
   // any key or a click while a flare is live counts as caught; a press with nothing live counts as a false alarm
   const go = document.getElementById('try-go'), out = document.getElementById('try-out'), how = document.getElementById('try-how');
   const stage = document.getElementById('stage'), center = document.getElementById('stage-center'), say = document.getElementById('stage-say'), tick = document.getElementById('stage-tick');
@@ -598,7 +597,7 @@ scripts/booth-run.sh --second-screen 1</div>
     line.innerHTML = 'Caught <b>' + caught + '</b> of 4' + (slow ? ' \u00b7 slowest: ' + slow[0] + ', <b>' + slow[1] + ' ms</b>' : ' \u00b7 the edge is hard, which is the point') + fa + '.';
     center.hidden = true; result.hidden = false; result.scrollTop = 0;
     out.textContent = 'Last try: caught ' + caught + ' of 4' + (caught && missed.length ? ', missed ' + list : '') + '.';
-    again.focus({ preventScroll: true });
+    head.focus({ preventScroll: true }); // not the Again button: a late reflex press must not wipe the result
   };
   const start = () => {
     halt(); clearTimeout(tickT);

@@ -1,5 +1,5 @@
 # Where the booth page's screenshots (docs/shots/) come from: real frames, bots only, no person played them.
-# Game code: commit fc11832. Machine: Apple M1 Max, macOS, Godot 4.8 mono, 1920x1080 windowed. Date: 2026-12-24.
+# Game code: the working tree committed as fc11832 right after these runs (runs 19:32-19:35 WIB, commit 19:36:45; no src edit in between). Machine: Apple M1 Max, macOS, Godot 4.8 mono, 1920x1080 windowed. Date: 2026-12-24.
 
 $ scripts/capture.sh <dir> median 20261226 --sessions 2 --second-screen 1
 RUN seed=20261226 score=531 stamp=None det=0.3695 fix=0.8303 fa=0 ring_losses=2 edge_ms=140 caught=27/36 finding="Even field this run: no corner stood out (every corner caught 5 to 7 of 8 flares)" minimap=3/4
@@ -19,4 +19,4 @@ $ scripts/verify_ui_feedback.sh <dir>   (UI self-test, mouse events injected thr
   step-hold.webp: frame ui-03-false-alarm, crop x 416-1216, y 355-805
   step-catch.webp: frame ui-04-catch, crop x 590-1390, y 175-625
 
-Every *-800.webp is the same image scaled to 800 px wide. WebP: cwebp -q 88 -m 6.
+Every *-800.webp is the same image scaled to 800 px wide (PIL, Lanczos). WebP from the PNG crops: for f in *.png; do cwebp -quiet -q 88 -m 6 "$f" -o "${f%.png}.webp"; done

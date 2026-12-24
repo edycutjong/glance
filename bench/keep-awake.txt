@@ -1,4 +1,4 @@
-# keep-awake check at commit fc11832 (the src that ran), macOS (Darwin 27.2.0), Apple M1 Max, 2026-12-24
+# keep-awake check; game code: the working tree committed as fc11832 right after these runs (runs 19:32-19:35 WIB, commit 19:36:45; no src edit in between); macOS (Darwin 27.2.0), Apple M1 Max, 2026-12-24
 # `pmset -g assertions | grep -iE 'glance|godot'` sampled every 3 s (25 samples, local time below) while
 # `scripts/capture.sh <dir> median 20261226 --sessions 2 --second-screen 1` ran the game windowed at 1920x1080.
 # 24 of 25 samples show the Godot process holding PreventUserIdleDisplaySleep named "GLANCE"
