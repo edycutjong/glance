@@ -237,6 +237,7 @@ public partial class GameView : Node2D, IBoardFeed
     public bool ReducedMotion => _reducedMotion;
     public FieldMapPainter? JustIn => _justIn;
     public long JustInAtMs => _justInAtMs;
+    public long ClockMs => NowMs();
     public string? JustInLine => _justInLine;
     public string? Problem => _problem;
 
@@ -817,7 +818,7 @@ public partial class GameView : Node2D, IBoardFeed
             if (LiveRunOf(f.RunId) is { Ranked: true, Painter: { } p } h)
             {
                 _justIn = p;
-                _justInAtMs = (long)Time.GetTicksMsec();
+                _justInAtMs = NowMs();
                 _justInLine = h.Line;
             }
             GD.Print(string.Create(Inv, $"LIVE hold run={f.RunId} t={now}"));

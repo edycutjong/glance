@@ -20,8 +20,11 @@ public interface IBoardFeed
     bool ReducedMotion { get; }
     /// <summary>The run just saved (ranked only): its Field Map blooms again in the board's panel.</summary>
     FieldMapPainter? JustIn { get; }
-    /// <summary>Engine ticks (ms) when <see cref="JustIn"/> landed.</summary>
+    /// <summary>Game clock (ms) when <see cref="JustIn"/> landed.</summary>
     long JustInAtMs { get; }
+    /// <summary>The game's clock in ms: wall time at a booth, simulated time in a fixed-fps bot run, so the board's
+    /// own animations keep the same pace as the game in a recording.</summary>
+    long ClockMs { get; }
     /// <summary>The just-in run's finding in a few words.</summary>
     string? JustInLine { get; }
     /// <summary>A booth problem the queue should see (store unavailable, a run not saved); null when all is well.</summary>
@@ -99,7 +102,7 @@ public partial class LeaderboardView : Node2D
         _data = Tokens.Data();
     }
 
-    private static long Now() => (long)Time.GetTicksMsec();
+    private long Now() => _feed?.ClockMs ?? (long)Time.GetTicksMsec();
 
     public override void _Process(double delta)
     {
