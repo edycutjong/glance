@@ -1,8 +1,8 @@
 <div align="center">
   <img src="docs/assets/icon.svg" alt="GLANCE icon" width="144">
   <h1>GLANCE 👁️</h1>
-  <p><em>A 60-second booth game that shows which corner of the screen you noticed least, with a leaderboard on the second monitor that needs no network.</em></p>
-  <img src="docs/assets/readme-hero-animated.svg" alt="GLANCE — a 60-second booth game about noticing flares at the edge of the screen. On a dark field of twenty-eight spots, each spot the player noticed turns from grey to amber, with its milliseconds. The banner plays one flare in its own top-left corner while you watch the ring, then shows the Field Map of the fixed demo bot run, seed 20261226, which earned the even-field line." width="100%">
+  <p><em>Click when amber flashes at the edge of your vision. In 60 seconds GLANCE shows the corner of the screen you noticed least, and a leaderboard on the second monitor runs with no network.</em></p>
+  <img src="docs/assets/readme-hero-animated.svg" alt="GLANCE: a 60-second booth game about noticing flares at the edge of the screen; the banner plays one flare, then shows the Field Map of the fixed demo bot run (seed 20261226)." width="100%">
 
   <br/>
 
@@ -13,17 +13,12 @@
   ![Godot](https://img.shields.io/badge/Godot_4.8_.NET-478CBF?style=flat&logo=godotengine&logoColor=white)
   ![C#](https://img.shields.io/badge/C%23_/_.NET_10-512BD4?style=flat&logo=dotnet&logoColor=white)
   ![Tests](https://img.shields.io/badge/tests-238_pass-brightgreen?style=flat)
-  ![Offline](https://img.shields.io/badge/network-none-informational?style=flat)
+  [![Offline](https://img.shields.io/badge/offline-capable-informational?style=flat)](bench/offline-proof.txt)
   [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
 </div>
 
 ---
-
-> **Status: bot-tested, not human-tested.** Seeded bots have played thousands of sessions through the real game; no outside
-> person has played it yet, and the frame-time criterion **failed** under load ([M6, below](#-engineering-rigor)). The measured claims below each name
-> the script and the file that holds its output (`bench/loop-p1f.txt`, `bench/tests-p1f.txt` and the proof files); what has *not* been checked is listed under
-> [Honest limits](#honest-limits-8).
 
 Made for the Cloud9 x JetBrains hackathon, Category 3 (Event Mini Game). Original IP, built in Godot 4 (C#, .NET 10).
 
@@ -39,10 +34,12 @@ both windows on every frame at a fixed 60 fps (`--record`); [`scripts/record-bro
 records, [`scripts/broll.sh`](scripts/broll.sh) cuts. Seed 20261227 is the first after the demo run's seed whose run
 names a corner; this bot's runs name lower right in 72.6% of cases (`bench/finding-calibration.md`).
 
+> **Status: bot-tested, not human-tested.** Seeded bots have played about 1,200 sessions through the real Godot scene (1,000 headless, 204 windowed over 4 hours) and 1,000 more on the logic core; no outside person has played it yet, and the frame-time criterion failed under load. Every claim names the file that holds its output; the gaps are in [Honest limits](#honest-limits-8) and [Engineering Rigor](#-engineering-rigor).
+
 ## 💡 The Problem & Solution
 
 ### The Problem
-Aim trainers score what is under the crosshair. At a booth, a fan's hand is busy and their eyes are free, and nothing shows them what they notice at the edge of the screen. A booth also has an operator who needs the game to run all day, reset between players, and keep a leaderboard without a network.
+Aim trainers measure what is under the crosshair. At a booth, a fan's hand is busy and their eyes are free; GLANCE is built to show what they notice at the edge of the screen. A booth also has an operator who needs the game to run all day, reset between players, and keep a leaderboard without a network.
 
 ### The Solution
 A 60-second awareness test. Keep your cursor in a drifting ring, click when amber flashes in the periphery, and get a **Field Map** of which corner you noticed least. Beside the play screen, a **second-screen leaderboard runs with no network at all**. It is a game, not a medical or training product.
@@ -54,13 +51,13 @@ A 60-second awareness test. Keep your cursor in a drifting ring, click when ambe
 
 ## 🏗️ Architecture & Tech Stack
 <p align="center">
-  <a href="docs/architecture.png"><img src="docs/architecture.png" alt="GLANCE architecture, as built: one Godot process, two windows, no network. The path of one run: mouse clicks (1) enter GameView, the play window, which timestamps them (2) for the Session state machine; it starts a seeded run in the engine-free Run and Scorer (3), which score it at 60 s and return the result (4); GameView saves it in LeaderboardStore, which writes the trace, the log line and the snapshot with fsync to a local score folder (5); LeaderboardView, a second native window of the same process set not to take keyboard focus, reads the same store object and shows it on monitor 2 (6), while LiveMapQueue schedules monitor 2's live map 10 s behind the run. A zoom into Run.Replay shows two Field Maps of the fixed demo bot run (seed 20261226), as played and as rebuilt from its serialized trace (seed, refresh rate, click times, ring samples): same map, same score 487; 50 of 50 sampled bot soak runs rebuild exactly. Reliability indices: 0 of 146 lsof checks with an internet socket, 0 of 259 saved runs lost to 12 kill -9, 0 of 10 scene scores that differ from the core, 0 of 238 tests failed." width="100%"></a>
+  <a href="docs/architecture.png"><img src="docs/architecture.png" alt="GLANCE architecture as built: one Godot process, two windows, no network. Clicks enter GameView, the Session and Run core score them, LeaderboardStore saves with fsync, LeaderboardView on monitor 2 reads the same store. Numbers are in bench/." width="100%"></a>
 </p>
 
 - **The core decides, the shell draws.** Run rules, scoring and the corner finding live in `src/Glance.Core` (no engine, no network, time is passed in); the Godot shell reads the mouse (including the in-ring test), timestamps clicks, picks the seed, saves and draws. So a seeded bot can drive the real scene headless, and its score must equal the same bot run played on the core (`bench/loop-p1f.txt`: 10 of 10 match).
 - **No server to reach.** The second screen is a second native window of the same process, reading the same store object. The offline proof was measured on bot sessions on one Mac, from the socket table and a network-denying macOS sandbox (`bench/offline-proof.txt`). An unplugged booth run is still to do: the Mac was online, wired, with Wi-Fi off.
 - **Same inputs, same map.** Each finished run is saved with its inputs (seed, refresh rate, clicks, ring samples), and `Run.Replay` rebuilds the exact result from them; that is how the board redraws the faint map of today's best human run. All 50 sampled bot soak runs rebuilt exactly (`bench/soak-h1-summary.txt`, M10). The diagram's two maps are the demo bot run as played and as replayed from its serialized trace (`bench/replay-demo.txt`).
-- **Part-built by JetBrains Junie:** `LiveMapQueue` is Junie's code (task J4) and `LeaderboardStore` began as Junie's draft (task J1); the log is [`docs/JUNIE-LOG.md`](docs/JUNIE-LOG.md).
+- **Part-built by JetBrains Junie:** see [JetBrains Tools](#-jetbrains-tools).
 
 Click the diagram for full size. Its source page, [`docs/architecture.html`](docs/architecture.html), is self-contained (fonts embedded) and makes no network request; every number in it is a file in `bench/`.
 
@@ -68,16 +65,25 @@ Click the diagram for full size. Its source page, [`docs/architecture.html`](doc
 |---|---|
 | Game shell | Godot 4.8 **.NET** edition (input, timing, drawing, sound) |
 | Core logic | C# on .NET 10, engine-free (`src/Glance.Core`) |
-| Tests | xUnit + property tests (`tests/Glance.Core.Tests`), 238 |
+| Tests | xUnit, including seeded property-style tests (`tests/Glance.Core.Tests`), 238 |
 | Storage | local score folder, fsync'd trace + log line + snapshot per run; no database, no network |
 | AI tooling | JetBrains Junie CLI on five bounded tasks; the rest by an AI coding agent (Claude Code), see the next section. No Rider or Air session is claimed |
 
 ## 🏆 JetBrains Tools
-Junie CLI (JetBrains) was run non-interactively on five bounded tasks (numbered J1-J4 and J6; J5, the soak-summary script, was not given to Junie; `scripts/soak_summary.py` was written by the AI coding agent). Each task was logged with what Junie got wrong (the per-task log is in [`docs/JUNIE-LOG.md`](docs/JUNIE-LOG.md)); each result is in the git history:
-a leaderboard store (J1), scorer boundary/property tests (J2), crash-safety tests for the store (J3: three failing cases from two root causes, then fixed), the monitor-2 live-map queue (J4), and a read-only booth-reliability audit (J6: five of its findings were verified and fixed, e.g. replay events that were attached to the wrong run, so the replay-gap column was empty). Junie was wrong in places and needed corrections; those are recorded, not smoothed over. **No Rider or Air session is claimed in this README.** The rest of the code was written by an AI coding agent (Claude Code), which is not a JetBrains tool; commits carry the repository owner's name.
+**Junie CLI** (JetBrains) was run non-interactively on five bounded tasks, J1-J4 and J6. Its code is in the git history; the per-task log with every correction is [`docs/JUNIE-LOG.md`](docs/JUNIE-LOG.md). Junie wrote `LiveMapQueue` and the first `LeaderboardStore`, and its crash-safety tests found two real defects in our code (three failing cases).
+
+| Task | What Junie did | What we had to check or fix |
+|---|---|---|
+| J1 | offline leaderboard store + 24 tests | truncates a torn last line instead of skipping it (right, but not the written rule); merged before any human review |
+| J2 | scorer boundary and property tests | found no rule-vs-code disagreement; its task did not cover the throttle, and a throttle bug was found elsewhere that hour |
+| J3 | crash-safety tests for the store | 3 of its cases exposed real defects (glued event lines, `1e9999` throwing on open), fixed in `2c0c3d4`; one of its tests used an impossible score |
+| J4 | monitor-2 live-map queue + 22 test methods | no correction needed so far; choices on open rules are logged |
+| J6 | read-only booth-reliability audit | 5 findings verified and fixed (`0e085a4`), some not fixed (see the log) |
+
+**Not claimed:** no Rider or Air session. `scripts/soak_summary.py` (J5) was not given to Junie. The rest of the code was written by an AI coding agent (Claude Code), which is not a JetBrains tool; commits carry the repository owner's name. `glance.sln` is a standard .NET solution; it was not tried in Rider.
 
 ## 📊 Engineering Rigor
-Each line names the file that holds the output; the proof files carry the commit they were produced at (`573de8e` for the offline and persistence runs, `5684f79` for the export, second-screen, loop and test outputs); `src/` is identical across those two commits (`git diff 573de8e 5684f79 -- src` is empty); `verify_export.sh` and `verify_second_screen.sh` were tightened afterwards. Later commits changed `src/Glance.Game` for the b-roll: the `--record` and `--linger` options, catch feedback (pulse and sound) for bot clicks, and the second screen's animations reading the game's clock instead of the wall clock (the same at a booth; it matters only in a fixed-fps recording). After those, `scripts/loop.sh 3` (3 sessions, session 1 = `bench/demo-run.json`, key self-test) and the 238 unit tests passed again (`bench/loop-p2c.txt`, `bench/tests-p2c.txt`); the other proofs below were not re-run. Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10 SDK (`net10.0` target; Godot loaded the .NET 11.0.1 runtime on this Mac), **with other jobs running on it** (see the soak file).
+Each line names the file that holds the output; the proof files carry the commit they were produced at (`573de8e` for the offline and persistence runs, `5684f79` for the export, second-screen, loop and test outputs); `src/` is identical across those two commits (`git diff 573de8e 5684f79 -- src` is empty); `verify_export.sh` and `verify_second_screen.sh` were tightened afterwards. Later commits changed `src/Glance.Game` for the b-roll: the `--record` and `--linger` options, catch feedback (pulse and sound) for bot clicks, and the second screen's animations reading the game's clock instead of the wall clock (the same at a booth; it matters only in a fixed-fps recording). After those, `scripts/loop.sh 3` (3 sessions, session 1 = `bench/demo-run.json`, key self-test) and the 238 unit tests passed again (`bench/loop-p2c.txt`, `bench/tests-p2c.txt`); the other proofs below were not re-run. Machine: Apple M1 Max, macOS, Godot 4.8 mono, .NET 10 SDK (`net10.0` target; the .NET runtime Godot loaded was not recorded), **with other jobs running on it** (see the soak file).
 
 | What | Result | Where |
 |---|---|---|
@@ -113,7 +119,7 @@ Verdicts: reset time, RSS, integrity, determinism, ranked integrity and error co
 
 ## 🚀 Getting Started
 1. **Get it running:** build from source ([below](#prerequisites-and-build)), or use the macOS / Windows / Linux exports from the GitHub release (published at submission; unsigned, see [Running an unsigned build](#running-an-unsigned-build)). The Windows build has never been run on real hardware: please tell us what you see.
-2. **Start:** double-click `GLANCE.app` / `GLANCE.exe` (or `godot --path src/Glance.Game`). An export starts as the fullscreen booth kiosk (that fullscreen path has not been run on a real display, see What is not verified); add `--windowed` for a window. `godot --path src/Glance.Game` opens windowed. Both show the attract screen. Click once to start; the whole game is the mouse.
+2. **Start:** double-click `GLANCE.app` / `GLANCE.exe` (or `godot --path src/Glance.Game`). An export starts as the fullscreen booth kiosk (that fullscreen path has not been run on a real display, see [Honest limits](#honest-limits-8)); for a first look pass `--windowed` (the fullscreen path is the default for an export). `godot --path src/Glance.Game` opens windowed. Both show the attract screen. Click once to start; the whole game is the mouse.
 3. **One monitor:** after the day's first run the leaderboard shows on the same screen between runs by itself (**F2** hides or shows it; **Ctrl+Shift+2** on a Mac); with two monitors it opens on the second by itself (or add `--second-screen N`).
 4. **Play:** keep the cursor inside the drifting ring, click when amber flashes anywhere in the periphery (a flash you miss lowers the score a little and shows on the Field Map; a click when nothing flashed costs 40 points each, 5 or more withhold the score; clicks in the first 6 s are free). 60 seconds, then the Field Map.
 5. **Quit:** Ctrl+Shift+Q (closing the play window should also quit; not tested).
@@ -128,7 +134,7 @@ dotnet test glance.sln                       # 238 tests
 godot --path src/Glance.Game                 # windowed; the board opens on the other monitor if there is one, else between runs on this screen (F2)
 scripts/booth-run.sh --second-screen 1       # booth: fullscreen play + fullscreen board on screen 1, auto-relaunch
 ```
-Open `glance.sln` in JetBrains Rider (Godot support is built in) or `src/Glance.Game/project.godot` in the Godot .NET editor.
+Open `src/Glance.Game/project.godot` in the Godot .NET editor (`glance.sln` was not tried in Rider).
 
 #### Flags
 `--booth` fullscreen kiosk · `--windowed` · `--single` board on the play screen (F2 toggles) · `--second-screen N` board on screen N (a missing screen falls back to single-screen and says so) · `--data-dir DIR` where scores live.
@@ -151,7 +157,7 @@ dotnet build glance.sln -warnaserror
 dotnet test glance.sln                       # 238 tests, output in bench/tests-p2c.txt
 scripts/loop.sh 3                            # full loop through the real Godot scene, output in bench/loop-p2c.txt
 ```
-**CI status:** the GitHub Actions workflow (`.github/workflows/ci.yml`) is currently failing on this repository before any step runs: GitHub reports "the job was not started because recent account payments have failed or your spending limit needs to be increased". That is an account billing block, not a code failure, so there is no CI badge here; the passing runs are the local outputs named above.
+**CI status:** the last green CI run was on `4e61d81`. Every run since, including the latest commit, fails before any step runs (`.github/workflows/ci.yml`): GitHub reports "the job was not started because recent account payments have failed or your spending limit needs to be increased". That is an account billing block, not a code failure, but it means the final `src/` has only local proof, so there is no CI badge here; the passing runs are the local outputs named above.
 
 ## 📁 Project Structure
 | Path | What |
