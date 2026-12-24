@@ -40,6 +40,7 @@ public partial class GameView : Node2D, IBoardFeed
     private readonly Queue<string> _log = new();
     private readonly List<(Vector2 Pos, long AtMs, bool Minimap)> _pulses = [];
     private readonly List<long> _falseAlarmTicks = [];
+    private ClickOutcome? _lastOutcome; // the UI self-test logs what the game made of each click it injects
     private SessionStateMachine _session = null!;
     private CallsignDeck _deck = null!;
     private string _callsign = "";
@@ -535,6 +536,10 @@ public partial class GameView : Node2D, IBoardFeed
         {
             return;
         }
+        if (_uiTest is not null && @event is InputEventMouse && @event.Device != UiTestDevice)
+        {
+            return; // the UI self-test answers only its own injected mouse events, never a real mouse on this machine
+        }
         var now = NowMs();
         switch (@event)
         {
@@ -704,6 +709,7 @@ public partial class GameView : Node2D, IBoardFeed
 
     private void Feedback(ClickOutcome? outcome, long now)
     {
+        _lastOutcome = outcome;
         var run = _session.Run;
         if (outcome is null || run is null)
         {
@@ -916,7 +922,7 @@ public partial class GameView : Node2D, IBoardFeed
                     _botRing = RingFromTrace(_botRun.Trace());
                     _botClick = 0;
                 }
-                if (!_sim)
+                if (!FrameClock)
                 {
                     Input.MouseMode = Input.MouseModeEnum.ConfinedHidden;
                 }
@@ -933,7 +939,7 @@ public partial class GameView : Node2D, IBoardFeed
                 // (Session raises RunFinished after the state change), so the event is written for THIS run in RecordRun,
                 // stamped with this moment (the old code wrote it here for the previous run of the sitting)
                 _mapShownAtUnixMs = DateTimeOffset.Now.ToUnixTimeMilliseconds();
-                if (!_sim)
+                if (!FrameClock)
                 {
                     Input.MouseMode = Input.MouseModeEnum.Visible;
                 }
@@ -942,7 +948,7 @@ public partial class GameView : Node2D, IBoardFeed
                 _painter = null;
                 NewDeckIfNewDay();
                 _attractSinceMs = NowMs();
-                if (!_sim)
+                if (!FrameClock)
                 {
                     Input.MouseMode = Input.MouseModeEnum.Visible;
                 }
@@ -1183,11 +1189,15 @@ public partial class GameView : Node2D, IBoardFeed
         _uiStepAtMs = NowMs();
     }
 
+    /// <summary>Device id on the UI self-test's injected mouse events (a real mouse reports 0).</summary>
+    private const int UiTestDevice = 7_777;
+
     private void UiClick(Vector2 at)
     {
         _pointer = at;
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at, GlobalPosition = at });
-        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = at, GlobalPosition = at });
+        _lastOutcome = null;
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at, GlobalPosition = at, Device = UiTestDevice });
+        Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = at, GlobalPosition = at, Device = UiTestDevice });
     }
 
     private void FollowRing()
@@ -1198,8 +1208,11 @@ public partial class GameView : Node2D, IBoardFeed
         }
         var c = _session.Run.Schedule.RingCenterAt(_session.PlayMs);
         _pointer = new Vector2((float)c.X, (float)c.Y);
-        Input.ParseInputEvent(new InputEventMouseMotion { Position = _pointer.Value, GlobalPosition = _pointer.Value });
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = _pointer.Value, GlobalPosition = _pointer.Value, Device = UiTestDevice });
     }
+
+    /// <summary>The catch pulse: a ring that grows from just outside the spot over 420 ms.</summary>
+    private static float PulseRadius(long ageMs, bool minimap) => (minimap ? 16f : 30f) + (Mathf.Clamp(ageMs / 420f, 0f, 1f) * 34f);
 
     /// <summary>No flare on screen now or in the last <paramref name="ms"/> ms, so a click is a false alarm, not a late catch.</summary>
     private bool QuietFor(int ms)
@@ -1237,18 +1250,24 @@ public partial class GameView : Node2D, IBoardFeed
                 UiNext();
                 break;
             case 3 when s == SessionState.Playing && _session.PlayMs > 12_000 && QuietFor(Constants.MaxResponseMs + 300):
+                GD.Print(string.Create(Inv, $"UI false alarm click at {_session.PlayMs} ms into the run, {_session.Run!.Clicks.Count} clicks before it"));
                 UiClick(Pointer); // nothing is flashing: a false alarm
                 UiNext();
                 break;
             case 4:
+                GD.Print($"UI false alarm click -> {_lastOutcome}");
                 UiShot("ui-03-false-alarm");
                 UiNext();
                 break;
-            case 5 when s == SessionState.Playing && _session.PlayMs > 16_000 && _session.Run!.Visible(_session.PlayMs).Any(v => v.Alpha >= 1):
-                UiClick(Pointer); // a flare is up: a catch
+            case 5 when s == SessionState.Playing && _session.PlayMs > 16_000
+                && _session.Run!.Flares.Any(f => f.Shown && !f.Resolved && _session.PlayMs - f.Slot.OnsetMs is >= 280 and <= 420):
+                UiClick(Pointer); // about 300 ms after a flare's onset, a typical reaction time (the flare itself is usually gone): a catch
                 UiNext();
                 break;
-            case 6:
+            case 6 when since >= 180:
+                // the catch pulse starts under the flare's spot and grows past it: shoot it ~200 ms in, when its ring is clear of the spot
+                var (pulse, pulseAt, pulseMini) = _pulses.Count > 0 ? _pulses[^1] : (new Vector2(-1, -1), now, false);
+                GD.Print(string.Create(Inv, $"UI catch click -> {_lastOutcome} pulse at {pulse.X:0},{pulse.Y:0} r {PulseRadius(now - pulseAt, pulseMini):0}"));
                 UiShot("ui-04-catch");
                 UiNext();
                 break;
@@ -1548,8 +1567,7 @@ public partial class GameView : Node2D, IBoardFeed
         foreach (var (pos, at, mini) in _pulses)
         {
             var u = Mathf.Clamp((now - at) / 420f, 0f, 1f);
-            var r0 = mini ? 16f : 30f;
-            DrawArc(pos, r0 + (u * 34f), 0, Mathf.Tau, 48, Tokens.After.WithAlpha(1f - u), 3f, true);
+            DrawArc(pos, PulseRadius(now - at, mini), 0, Mathf.Tau, 48, Tokens.After.WithAlpha(1f - u), 3f, true);
         }
 
         // the fixation ring (dims while the cursor is outside it; pulses when idle)

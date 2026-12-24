@@ -9,5 +9,5 @@ GODOT_BIN="$(scripts/godot-bin.sh)"
 dotnet build src/Glance.Game/Glance.Game.csproj -warnaserror -nologo -v quiet >/dev/null
 echo "commit $(git rev-parse --short HEAD)$(git diff --quiet -- src || echo ' (src modified)')  ·  $(date -u +%Y-%m-%dT%H:%MZ)"
 "$GODOT_BIN" --path src/Glance.Game --fixed-fps 60 --resolution 1920x1080 -- --windowed --second-screen 1 \
-  --selftest-ui "$OUT" --data-dir "$(mktemp -d)" 2>&1 | grep -E '^UI ' || true
+  --selftest-ui "$OUT" --data-dir "$(mktemp -d)" 2>&1 | grep -E '^UI ' | tee "$OUT/ui-log.txt" || true
 python3 scripts/ui_feedback_check.py "$OUT"
