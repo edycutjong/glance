@@ -2,7 +2,7 @@
 
 JetBrains Junie CLI 26.11.4, run non-interactively (`--share-anonymous-statistics=false`), one bounded task at a time (J1-J4 in separate git
 worktrees; J6, read-only, in the repository checkout). The prompts were written by the repository owner's coding agent (Claude Code); every Junie result was
-read and checked by that agent before it reached `main`. Times are WIB, 2026-12-19/20. **No Rider or Air session is recorded
+read and checked by that agent (J1's store code reached `main` before that review; its bugs were found by J3, below). Times are WIB, 2026-12-19/20. **No Rider or Air session is recorded
 here:** this file covers Junie CLI only. J5 (a soak-summary script) was not given to Junie; `scripts/soak_summary.py` was written by the AI coding agent.
 
 | # | Task | Result | Where Junie was wrong, or a decision it made that we had to check |
