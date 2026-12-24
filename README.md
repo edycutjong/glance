@@ -14,6 +14,15 @@ Made for the Cloud9 x JetBrains hackathon, Category 3 (Event Mini Game).
 > the script and the file that holds its output (`bench/loop-p1f.txt`, `bench/tests-p1f.txt` and the proof files); what has *not* been checked is listed under
 > [What is not verified](#what-is-not-verified).
 
+## See it play
+<p align="center">
+  <img src="docs/broll.gif" width="880" alt="Twelve seconds of one real GLANCE session, both screens. The attract screen dives into its ring; the run plays: a drifting ring at the centre, amber flares at the edge of the screen, an amber pulse where a flare was caught. The play screen slides left and the second screen slides in beside it: the leaderboard, with a LIVE panel painting the same run 10 seconds late. The run ends: MELLOW-FINCH lands at number 6 of 7 on the board while the Field Map blooms spot by spot, ending on EVEN FIELD and a score of 487. It loops back to the attract screen. Captions: stay on the ring; click when amber flashes; the second screen paints it live; which corner did you notice least? Fine print: bot run (seed 20261226), real frames at real speed, cut together.">
+</p>
+
+One real session, cut to 12 seconds at real speed: the demo bot run (seed 20261226, score 487) on a board that already
+holds six earlier bot runs. No person played it. The game saved both windows on every frame (`--record`, fixed 60 fps);
+[`scripts/record-broll.sh`](scripts/record-broll.sh) records, [`scripts/broll.sh`](scripts/broll.sh) cuts.
+
 ## What you get
 - **One loop, start to finish:** attract screen → 3-2-1 → 60 s run → Field Map result → reset to attract. One input (the mouse), no tutorial.
 - **The Field Map:** where your catches and misses were, the corner you noticed least (only named when the counts back it up; otherwise an honest "even field"), your edge speed in ms, a reliability panel.
