@@ -1,5 +1,5 @@
-"""Compare the --selftest-ui frames: each control's crop must change on hover and on press, and the press must
-flash amber (#FFB020) where the spec says it does. Prints one PASS/FAIL line per check; exit 1 on any FAIL."""
+"""Compare the --selftest-ui frames: each control's crop must change on hover and on press; presses answer in ink
+(no amber: #FFB020 is only for a noticed flare, as in the catch pulse). Prints one PASS/FAIL line per check; exit 1 on any FAIL."""
 import re
 import sys
 from pathlib import Path
@@ -20,6 +20,10 @@ def img(name):
 def changed(a, b, box):
     diff = ImageChops.difference(a.crop(box), b.crop(box))
     return sum(1 for px in diff.getdata() if max(px) > 24)
+
+
+def grow(box, m):
+    return (box[0] - m, box[1] - m, box[2] + m, box[3] + m)
 
 
 def amber(a, box):
@@ -65,12 +69,17 @@ if catch and m and m.group(1) == "Hit":
 if idle and rh:
     n = changed(idle, rh, REROLL)
     check("NEW NAME hover changes the button", n > 500, f"{n} px of {(REROLL[2]-REROLL[0])*(REROLL[3]-REROLL[1])} changed")
-if rp:
-    check("NEW NAME press flashes amber", amber(rp, REROLL) > 500, f"{amber(rp, REROLL)} amber px in the button")
+if rh and rp:
+    # a press dims the fill and rings the button in ink, 2 px down; amber is only for a noticed flare (design.md --after)
+    box = grow(REROLL, 9)
+    n, a = changed(rh, rp, box), amber(rp, box)
+    check("NEW NAME press dims and rings the button in ink, no amber", n > 500 and a < 40, f"{n} px changed vs hover · {a} amber px")
 if idle and ah:
     n = changed(idle, ah, AGAIN)
     check("AGAIN hover changes the button", n > 2000, f"{n} px of {(AGAIN[2]-AGAIN[0])*(AGAIN[3]-AGAIN[1])} changed")
-if ap:
-    check("AGAIN press flashes amber (on the countdown's first frame)", amber(ap, (AGAIN[0], AGAIN[1] - 4, AGAIN[2], AGAIN[3] + 4)) > 2000, f"{amber(ap, AGAIN)} amber px in the button")
+if ah and ap:
+    box = grow(AGAIN, 10)
+    n, a = changed(ah, ap, box), amber(ap, box)
+    check("AGAIN press dims and rings the button in ink on the countdown's first frame, no amber", n > 2000 and a < 40, f"{n} px changed vs hover · {a} amber px")
 print(f"{'ALL PASS' if fails == 0 else f'{fails} FAIL'}")
 sys.exit(1 if fails else 0)

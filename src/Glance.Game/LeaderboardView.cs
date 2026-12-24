@@ -15,8 +15,6 @@ public interface IBoardFeed
     SessionState State { get; }
     int PlayMs { get; }
     string Callsign { get; }
-    /// <summary>Today's best human Field Map (replayed from its stored trace), drawn faintly behind the board.</summary>
-    FieldMapPainter? BestMap { get; }
     bool ReducedMotion { get; }
     /// <summary>The run just saved (ranked only): its Field Map blooms again in the board's panel.</summary>
     FieldMapPainter? JustIn { get; }
@@ -126,7 +124,10 @@ public partial class LeaderboardView : Node2D
             GD.Print("CAPTURE " + _pendingCapture);
             _pendingCapture = null;
         }
-        if (_feed.BoardVersion != _version)
+        // the just-saved run lands in the table (row, run count, BEAT THIS, the room) only when its delayed map has
+        // finished painting and JUST IN shows the score: reloading at run end would give the ending away while the
+        // queue still watches the map fill in (P4 QA r1). A first load, an archive or a rename outside a paint loads at once.
+        if (_feed.BoardVersion != _version && (_version < 0 || _feed.LiveNow.Mode != LiveMode.Painting))
         {
             Reload();
             _reloadAtMs = Now();
@@ -245,15 +246,8 @@ public partial class LeaderboardView : Node2D
         var now = Now();
         var reduced = _feed.ReducedMotion;
         DrawRect(new Rect2(0, 0, 1920, 1080), Tokens.Bg);
-        // the day's best map, faint, behind everything (a static ghost from the stored trace, not a replay);
-        // it fades out while the stage is open, so the only map on screen then is the live or just-in one
+        // no ghost of the day's best map behind the table any more: with the panel covering its right side it read as smudges (P4 QA r1)
         var sk = FieldMapPainter.Ease(_stageK);
-        if (sk < 1f)
-        {
-            _feed.BestMap?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.09f * (1f - sk), showNumerals: false, inset: false, clear: TableClear(sk)); // never under a row's text
-        }
-
-        DrawRect(new Rect2(0, 0, 1920, 139), Tokens.Bg); // the ghost stays behind the table, never in the header band
         // header
         Text(_display, "GLANCE", new Vector2(TableLeft, 104), 88, Tokens.Ink, 400, HorizontalAlignment.Left);
         Text(_display, "TODAY'S FIELD", new Vector2(TableLeft + 336, 104), 48, Tokens.Muted, 500, HorizontalAlignment.Left);
@@ -581,7 +575,7 @@ public partial class LeaderboardView : Node2D
             var head = _feed.Callsign + (_justInRank is { } rk ? "  ·  " + rk + " today" : "");
             Text(_body, head, new Vector2(hx + 230, hy - 2), Fit(_body, head, hw - 230 - sw - 40, 40, 28), Tokens.Ink.WithAlpha(ta), hw - 230 - sw - 40, HorizontalAlignment.Left);
             Text(_data, score, new Vector2(hx, hy + 2), 64, Tokens.Ink.WithAlpha(ta), hw, HorizontalAlignment.Right);
-            justIn.Draw(this, map, reduced ? float.MaxValue : justIn.BloomEndMs + age, _data, 1f, showNumerals: words, display: words ? _display : null);
+            justIn.Draw(this, map, reduced ? float.MaxValue : justIn.BloomEndMs + age, _data, 1f, showNumerals: words, display: words ? _display : null, legendSize: 26);
             DrawRect(map, Tokens.Rule, false, 2f);
             var lineAlpha = ta * (reduced ? 1f : Mathf.Clamp((age - 250) / 400f, 0f, 1f));
             var sentence = justIn.Result.Finding.Sentence() + ".";
@@ -624,26 +618,6 @@ public partial class LeaderboardView : Node2D
         Text(_body, "caught so far", new Vector2(at.X + 40, at.Y + 34), 28, Tokens.Ink.WithAlpha(alpha), 290, HorizontalAlignment.Left);
         DrawCircle(at + new Vector2(16, 62), 10f, Tokens.Before.WithAlpha(0.8f * alpha), false, 2f, true);
         Text(_body, "not caught yet", new Vector2(at.X + 40, at.Y + 72), 28, Tokens.Muted.WithAlpha(alpha), 290, HorizontalAlignment.Left);
-    }
-
-    /// <summary>Ghost spots stay out of every row that carries text, the column labels and the empty-board plate.</summary>
-    private Rect2[] TableClear(float sk)
-    {
-        var right = Mathf.Lerp(TableRight, CompactRight, sk);
-        var zones = new List<Rect2>
-        {
-            new(0, 138, 1920, RowTop - 138),
-            new(right + 12, 138, 1920 - right, 870),
-        };
-        for (var i = 0; i < Math.Max(_rows.Count, 0); i++)
-        {
-            zones.Add(new Rect2(TableLeft - 12, RowY(i) + 2, right - TableLeft + 24, RowH - 4));
-        }
-        if (_outsideTop is not null)
-        {
-            zones.Add(new Rect2(TableLeft - 12, RowTop + (10 * RowH), right - TableLeft + 24, RowH));
-        }
-        return [.. zones];
     }
 
     private static Rect2 LerpRect(Rect2 a, Rect2 b, float k) => new(a.Position.Lerp(b.Position, k), a.Size.Lerp(b.Size, k));

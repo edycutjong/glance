@@ -89,7 +89,7 @@ public sealed class FieldMapPainter
     /// <paramref name="display"/> and <paramref name="stamp"/> add the in-panel headline and the attribution line,
     /// so a cropped screenshot still says what it is and whose run it was.
     /// </summary>
-    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true, Font? display = null, string? stamp = null, bool inset = true, bool printHead = false, IReadOnlyList<Rect2>? clear = null)
+    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true, Font? display = null, string? stamp = null, bool inset = true, bool printHead = false, IReadOnlyList<Rect2>? clear = null, int legendSize = 20)
     {
         var sx = area.Size.X / (float)Constants.CanvasWidth;
         var sy = area.Size.Y / (float)Constants.CanvasHeight;
@@ -144,16 +144,16 @@ public sealed class FieldMapPainter
                 var e = _result.Eccentricity[ring];
                 var name = ring switch { 0 => "INNER", 1 => "MIDDLE", _ => "OUTER" };
                 var label = string.Create(Inv, $"{name} {e.Hits}/{e.Shown}");
-                ci.DrawString(font, c + new Vector2(-120, -by + 26), label, HorizontalAlignment.Center, 240, 22, Tokens.Muted.WithAlpha(alpha * (0.55f + (0.45f * settle))));
+                ci.DrawString(font, c + new Vector2(-120, -by + 26), label, HorizontalAlignment.Center, 240, 22, Tokens.Muted.WithAlpha(alpha * settle)); // tallies land after the bloom, never before it
             }
         }
 
         // the fixation mark at the centre and the minimap box
-        ci.DrawArc(c, (float)Constants.RingRadius * sx, 0, Mathf.Tau, 48, Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f, true);
-        ci.DrawLine(c - new Vector2(6, 0), c + new Vector2(6, 0), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
-        ci.DrawLine(c - new Vector2(0, 6), c + new Vector2(0, 6), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
-        if (inset)
+        if (inset) // a ghost behind other content draws neither: on attract the fixation ring read as a second ring
         {
+            ci.DrawArc(c, (float)Constants.RingRadius * sx, 0, Mathf.Tau, 48, Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f, true);
+            ci.DrawLine(c - new Vector2(6, 0), c + new Vector2(6, 0), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
+            ci.DrawLine(c - new Vector2(0, 6), c + new Vector2(0, 6), Tokens.Muted.WithAlpha(0.6f * alpha), 1.5f);
             ci.DrawRect(mm, Tokens.Muted.WithAlpha(0.55f * alpha), false, 1.5f);
         }
 
@@ -236,12 +236,16 @@ public sealed class FieldMapPainter
             {
                 var hs = Mathf.Max(36, Mathf.RoundToInt(84f * k));
                 var ss = Mathf.Max(22, Mathf.RoundToInt(44f * k));
+                var ks = Mathf.Max(16, Mathf.RoundToInt(28f * k));
+                const string kicker = "LEAST NOTICED";
                 var count = string.Create(Inv, $"{_result.Finding.Corners[(int)nc].Hits} OF 8 FLARES CAUGHT HERE");
                 var cw = Mathf.Max(display.GetStringSize(Geometry.CornerName(nc).ToUpperInvariant(), HorizontalAlignment.Left, -1, hs).X, display.GetStringSize(count, HorizontalAlignment.Left, -1, ss).X);
-                var plate = new Rect2(area.Position + new Vector2(14 * k, 10 * k), new Vector2(cw + (22 * k), hs + ss + (26 * k)));
+                var d = ks + (6 * k); // the kicker's line pushes the corner and its count down
+                var plate = new Rect2(area.Position + new Vector2(14 * k, 10 * k), new Vector2(cw + (22 * k), hs + ss + (26 * k) + d));
                 ci.DrawRect(plate, Tokens.Bg.WithAlpha(0.92f * ha / Mathf.Max(hc.A, 0.001f)));
-                ci.DrawString(display, area.Position + new Vector2(24 * k, (12 * k) + hs), Geometry.CornerName(nc).ToUpperInvariant(), HorizontalAlignment.Left, 420 * k, hs, hc.WithAlpha(ha));
-                ci.DrawString(display, area.Position + new Vector2(24 * k, (22 * k) + hs + ss), count, HorizontalAlignment.Left, 420 * k, ss, hc.WithAlpha(ha));
+                ci.DrawString(display, area.Position + new Vector2(24 * k, (14 * k) + ks), kicker, HorizontalAlignment.Left, 420 * k, ks, hc.WithAlpha(0.85f * ha));
+                ci.DrawString(display, area.Position + new Vector2(24 * k, (12 * k) + hs + d), Geometry.CornerName(nc).ToUpperInvariant(), HorizontalAlignment.Left, 420 * k, hs, hc.WithAlpha(ha));
+                ci.DrawString(display, area.Position + new Vector2(24 * k, (22 * k) + hs + ss + d), count, HorizontalAlignment.Left, 420 * k, ss, hc.WithAlpha(ha));
             }
             else
             {
@@ -253,17 +257,24 @@ public sealed class FieldMapPainter
         {
             // the legend: what a spot and its number mean, so nobody reads "83" as a reaction time
             var la = alpha * Mathf.Clamp((tMs - BloomEndMs + 150) / 350f, 0f, 1f);
-            const int ls = 20;
-            const string l1 = "caught spot  ·  number = briefest flare caught (ms)";
-            const string l2 = "missed spot  ·  ring label = flares caught/shown";
-            var lw = Mathf.Max(font.GetStringSize(l1, HorizontalAlignment.Left, -1, ls).X, font.GetStringSize(l2, HorizontalAlignment.Left, -1, ls).X);
-            var x0 = area.End.X - 16 - 26 - lw;
-            var y0 = area.Position.Y + 40;
-            ci.DrawCircle(new Vector2(x0 + 8, y0 - 7), 8, Tokens.After.WithAlpha(la), true, -1, true);
-            ci.DrawString(font, new Vector2(x0 + 26, y0), l1, HorizontalAlignment.Left, -1, ls, Tokens.Muted.WithAlpha(la));
-            ci.DrawCircle(new Vector2(x0 + 8, y0 + 23), 8, Tokens.Before.WithAlpha(la), false, 2f, true);
-            ci.DrawCircle(new Vector2(x0 + 8, y0 + 23), 2.8f, Tokens.Before.WithAlpha(la), true, -1, true);
-            ci.DrawString(font, new Vector2(x0 + 26, y0 + 30), l2, HorizontalAlignment.Left, -1, ls, Tokens.Muted.WithAlpha(la));
+            var ls = legendSize;
+            var big = ls > 20; // the board, read from ~3 m: two short lines, each set flush right
+            var l1 = big ? "caught  ·  number = briefest flare (ms)" : "caught spot  ·  number = briefest flare caught (ms)";
+            var l2 = big ? "missed" : "missed spot  ·  ring label = flares caught/shown";
+            var w1 = font.GetStringSize(l1, HorizontalAlignment.Left, -1, ls).X;
+            var w2 = font.GetStringSize(l2, HorizontalAlignment.Left, -1, ls).X;
+            var lw = Mathf.Max(w1, w2);
+            var dot = ls * 0.4f;
+            var gap = ls * 1.5f;
+            var x1 = area.End.X - 16 - gap - (big ? w1 : lw);
+            var x2 = area.End.X - 16 - gap - (big ? w2 : lw);
+            var y0 = area.Position.Y + (ls * 2f);
+            var y2 = y0 + (ls * 1.5f);
+            ci.DrawCircle(new Vector2(x1 + dot, y0 - (ls * 0.35f)), dot, Tokens.After.WithAlpha(la), true, -1, true);
+            ci.DrawString(font, new Vector2(x1 + gap, y0), l1, HorizontalAlignment.Left, -1, ls, (big ? Tokens.Ink : Tokens.Muted).WithAlpha(la));
+            ci.DrawCircle(new Vector2(x2 + dot, y2 - (ls * 0.35f)), dot, Tokens.Before.WithAlpha(la), false, 2f, true);
+            ci.DrawCircle(new Vector2(x2 + dot, y2 - (ls * 0.35f)), dot * 0.35f, Tokens.Before.WithAlpha(la), true, -1, true);
+            ci.DrawString(font, new Vector2(x2 + gap, y2), l2, HorizontalAlignment.Left, -1, ls, (big ? Tokens.Ink : Tokens.Muted).WithAlpha(la));
         }
         if (stamp is not null)
         {

@@ -237,7 +237,6 @@ public partial class GameView : Node2D, IBoardFeed
     public SessionState State => _session.State;
     public int PlayMs => _session.PlayMs;
     public string Callsign => _callsign;
-    public FieldMapPainter? BestMap => _bestMap;
     public bool ReducedMotion => _reducedMotion;
     public FieldMapPainter? JustIn => _justIn;
     public long JustInAtMs => _justInAtMs;
@@ -1522,7 +1521,8 @@ public partial class GameView : Node2D, IBoardFeed
         {
             var k = 1f - (pressAge / 280f);
             var btn = new Rect2(AgainButton.Position + new Vector2(0, 2), AgainButton.Size);
-            DrawRect(btn, Tokens.After.WithAlpha(k));
+            DrawRect(btn, Tokens.Muted.WithAlpha(k)); // the press: dimmed fill + ink ring, never amber (amber = a noticed flare)
+            DrawRect(btn.Grow(6), Tokens.Ink.WithAlpha(k), false, 3f);
             Text(_display, "AGAIN", btn.Position + new Vector2(0, 55), 46, Tokens.Bg.WithAlpha(k), btn.Size.X);
         }
         var ms = _session.InStateMs;
@@ -1679,13 +1679,19 @@ public partial class GameView : Node2D, IBoardFeed
         var pressAge = NowMs() - _pressAtMs;
         if (RerollOffered || pressAge < 160)
         {
-            // hover raises contrast; a press shifts the button 2 px and flashes amber (ui.md "every control answers")
+            // hover raises contrast (ink fill); a press shifts the button 2 px, dims the fill and rings it in ink
+            // (ui.md "every control answers"; amber is only for a noticed flare, design.md --after)
             var pressed = pressAge < 160;
             var btn = pressed ? new Rect2(RerollButton.Position + new Vector2(0, 2), RerollButton.Size) : RerollButton;
             var hoverName = !pressed && RerollButton.HasPoint(Pointer);
-            if (pressed || hoverName)
+            if (pressed)
             {
-                DrawRect(btn, pressed ? Tokens.After : Tokens.Ink);
+                DrawRect(btn, Tokens.Muted);
+                DrawRect(btn.Grow(5), Tokens.Ink, false, 2f);
+            }
+            else if (hoverName)
+            {
+                DrawRect(btn, Tokens.Ink);
             }
             else
             {
@@ -1753,7 +1759,7 @@ public partial class GameView : Node2D, IBoardFeed
         var ink = Tokens.Ink.WithAlpha(unlocked ? 1f : 0.3f);
         if (hover)
         {
-            DrawRect(AgainButton, Tokens.Ink); // hover raises contrast; amber is kept for the press (and for noticed flares)
+            DrawRect(AgainButton, Tokens.Ink); // hover raises contrast; a press dims and rings it (amber is kept for noticed flares)
         }
         else
         {
@@ -1779,7 +1785,7 @@ public partial class GameView : Node2D, IBoardFeed
     {
         DrawRect(box, Tokens.Rule, false, 2f);
         Text(_display, "CORNERS", new Vector2(box.Position.X + 22, box.Position.Y + 42), 26, Tokens.Muted, 200, HorizontalAlignment.Left);
-        Text(_body, "caught / shown", new Vector2(box.Position.X + 22, box.Position.Y + 76), 22, Tokens.Muted, 220, HorizontalAlignment.Left);
+        Text(_body, "edge, caught/shown", new Vector2(box.Position.X + 22, box.Position.Y + 76), 22, Tokens.Muted, 220, HorizontalAlignment.Left);
         var mini = new Rect2(box.End.X - 22 - 188, box.Position.Y + 12, 188, 80);
         DrawRect(mini, Tokens.Rule.Lightened(0.12f), false, 2f);
         DrawArc(mini.GetCenter(), 7f, 0, Mathf.Tau, 24, Tokens.Muted.WithAlpha(0.7f * alpha), 1.5f, true); // the ring sits at the centre
