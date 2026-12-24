@@ -50,7 +50,7 @@ CUE = dict(
     minimap=8.42, corners=9.58, screen_end=4.98,                                 # vo01
     ring=2.73, amber=4.73, warmup=7.25, after=10.93,                             # vo02
     every=3.06, missed=6.82, built=9.12, names=13.06,                            # vo03
-    screen2=2.42, over3000=5.39, pct72=9.40, nobias=13.20, pct557=16.90,         # vo04
+    screen2=1.90, over3000=5.39, pct72=9.40, nobias=13.20, pct557=16.90,         # vo04
     stamped=2.20, every3000=5.05,                                                # vo05
     paints=2.50, today=7.35, windows=10.25, recorded=13.96,                      # vo06
     h1=2.41, h2=5.22, h3=7.53, amended=11.24, fail=14.16,                        # vo08
@@ -182,8 +182,12 @@ def crash_facts() -> dict:
 # ------------------------------------------------------------------ hook marks: every flare in the opening clip, found in the frames
 HOOK_T0, HOOK_FREEZE = 33.6, 9.0   # the opening clip starts 33.6 s into the bot's run (its hardest stretch); frozen 9.0 s in
 HOOK_Q, HOOK_MARKS, HOOK_STEP = 0.1, 1.4, 0.16    # after the freeze: question at +0.1, marks from +1.4, one per 0.16 s
-HOOK_BEATS = (1.3, 1.3, 1.45, 1.3)  # "7 FLARES ..", "ONE WAS ON THE MINIMAP.", "ONE WAS ON SCREEN 4 FRAMES.", "THE BOT MISSED BOTH."
-HOOK_FF_DUR = 2.4                   # then the same run's Field Map
+HOOK_COUNT = 1.5                    # "7 FLARES IN 9 SECONDS."
+REPLAY_SLOW, REPLAY_PAD, REPLAY_HOLD = 4, 6, 0.3  # replays of the two missed flares: quarter speed, 6 recorded frames either side
+REPLAY_ZOOM = {"brief": 2.2, "mini": 2.6}
+HOOK_MISS, HOOK_FF_DUR = 1.8, 2.4   # "THE BOT MISSED BOTH.", then the same run's Field Map
+HOOK_PUSH = 0.04                    # a slow push on the live clip, held through the freeze
+VISIBLE_DELTA = 16                  # a flare is on screen while its centre differs from the background by more than this (0-255)
 # Constants.cs: MinResponseMs = 120, MaxResponseMs = 1_000, MinimapLeft = 1580, MinimapTop = 740 (checked in hook_flares)
 RESP_MS, MINIMAP_XY = (120, 1000), (1580, 740)
 
@@ -192,18 +196,47 @@ def hook_start() -> int:
     return main_marks()["playing"] + int(round(HOOK_T0 * SRC))
 
 
-def hook_times() -> dict:
-    t = HOOK_FREEZE + HOOK_MARKS + len(hook_flares()) * HOOK_STEP + 0.3
-    out = {}
-    for k, d in zip(("reveal", "mini", "brief", "miss"), HOOK_BEATS):
-        out[k] = round(t, 3)
-        t += d
-    out["ff"], out["end"] = round(t, 3), round(t + HOOK_FF_DUR, 3)
-    return out
-
-
 def flare_frames(e: dict) -> int:
+    """recorded frames at full brightness"""
     return e["last"] - e["first"] + 1
+
+
+def seen_frames(e: dict) -> int:
+    """recorded frames the flare is on screen at all, its 30 ms fade-in and fade-out included"""
+    return e["seen_last"] - e["seen_first"] + 1
+
+
+def replay_span(e: dict) -> int:
+    return seen_frames(e) + 2 * REPLAY_PAD
+
+
+@lru_cache(maxsize=1)
+def hook_cast() -> tuple[int, int, frozenset]:
+    """(the minimap flare, the shortest flare, the missed flares): the captions say the bot missed exactly those two"""
+    ev = hook_flares()
+    mini = [i for i, e in enumerate(ev) if e["minimap"]]
+    short = min(range(len(ev)), key=lambda i: flare_frames(ev[i]))
+    assert short == min(range(len(ev)), key=lambda i: seen_frames(ev[i])), "shortest by both counts"
+    missed = frozenset(i for i, e in enumerate(ev) if not e["caught"])
+    assert len(mini) == 1 and missed == {mini[0], short}, (mini, short, missed)
+    # the short one sits right of and below the ring's whole drift box: the lower-right corner, the one this bot is built to miss
+    assert ev[short]["x"] > 960 and ev[short]["y"] > 540 + 90 and not ev[short]["minimap"]
+    return mini[0], short, missed
+
+
+def hook_times() -> dict:
+    ev = hook_flares()
+    mini, short, _ = hook_cast()
+    t = HOOK_FREEZE + HOOK_MARKS + len(ev) * HOOK_STEP + 0.3
+    out = {"reveal": t}
+    t += HOOK_COUNT
+    for k, i in (("brief", short), ("mini", mini)):
+        out[k] = t
+        t += replay_span(ev[i]) * REPLAY_SLOW / SRC + REPLAY_HOLD
+    out["miss"] = t
+    out["ff"] = t + HOOK_MISS
+    out["end"] = out["ff"] + HOOK_FF_DUR
+    return {k: round(v, 3) for k, v in out.items()}
 
 
 @lru_cache(maxsize=1)
@@ -241,6 +274,24 @@ def hook_flares() -> list[dict]:
         for e in events:
             e["t"] = round((e["first"] - start) / SRC, 3)
             e["x"], e["y"] = round(e["x"], 1), round(e["y"], 1)
+        cache.write_text(json.dumps(events, indent=1) + "\n")
+    if any("seen_first" not in e for e in events):   # the visible span: outward from the full-brightness frames while it differs
+        main = recs()[0]
+        for e in events:
+            x, y = int(round(e["x"])), int(round(e["y"]))
+
+            def centre(n):
+                return np.asarray(main.frame("g", n).convert("RGB").crop((x - 3, y - 3, x + 4, y + 4))).astype(np.int16).reshape(-1, 3).mean(axis=0)
+            bg = centre(e["first"] - 10)
+
+            def on(n):
+                return float(np.abs(centre(n) - bg).max()) > VISIBLE_DELTA
+            n0, n1 = e["first"], e["last"]
+            while n0 - 1 >= e["first"] - 5 and on(n0 - 1):
+                n0 -= 1
+            while n1 + 1 <= e["last"] + 5 and on(n1 + 1):
+                n1 += 1
+            e["seen_first"], e["seen_last"] = n0, n1
         cache.write_text(json.dumps(events, indent=1) + "\n")
     lo, hi = RESP_MS[0] * SRC / 1000 - 1, RESP_MS[1] * SRC / 1000 + 1
     for e in events:
@@ -385,6 +436,16 @@ def bracket(d: ImageDraw.ImageDraw, box, col, a, arm=26, w=4):
         d.line([(px, py), (px, py + sy * arm)], fill=c, width=w)
 
 
+def to_stage(x, y, zoom=None):
+    """recorded-frame pixel -> stage position on the FULL rect under paste()'s zoom crop"""
+    if zoom is None:
+        return to_full(x, y)
+    cx, cy, z = zoom
+    cw, ch = 1920 / z, 1080 / z
+    l, t = min(max(0, cx - cw / 2), 1920 - cw), min(max(0, cy - ch / 2), 1080 - ch)
+    return FULL[0] + (x - l) * FULL[2] / cw, FULL[1] + (y - t) * FULL[3] / ch
+
+
 def to_full(x, y):
     """recorded-frame pixel -> position on the FULL-rect stage"""
     return FULL[0] + x * FULL[2] / 1920, FULL[1] + y * FULL[3] / 1080
@@ -427,7 +488,12 @@ def s_hook(c, lt):
     main = recs()[0]
     start = hook_start()
     ht = hook_times()
+    ev = hook_flares()
+    mini, short, missed = hook_cast()
     corner = (FULL[0] + FULL[2] - 8, FULL[1] + FULL[3] - 12)
+    a = smooth(lt / 0.4)                              # what this is, from the first frame
+    text(c, (86, 96), "GLANCE", "disp", 46, INK, a, anchor="ms")
+    text(c, (86, 124), "booth game", "monor", 19, MUTED, a, anchor="ms")
     if lt >= ht["ff"]:
         # flash-forward: the same run after its 60 seconds, its Field Map pushing in to the map (the full map scene comes later)
         u = lt - ht["ff"]
@@ -438,57 +504,84 @@ def s_hook(c, lt):
         if u < 0.16:                                  # a dip across the time jump
             c.paste(Image.blend(c, Image.new("RGB", c.size, BG), 0.85 * (1 - u / 0.16)))
         words_line(c, ["WHICH", "CORNER", "DO", "YOU", "MISS?"], lt, ht["ff"] + 0.12, 99)
-        pill(c, "the same bot run's Field Map, after its 60 seconds", smooth((u - 0.1) / 0.3))
+        footer(c, "the same bot run's Field Map, after its 60 seconds · recorded by the game, network blocked")
+        return
+    for key, i in (("brief", short), ("mini", mini)):  # the two missed flares again, from the recorded frames, at quarter speed
+        e = ev[i]
+        t0 = ht[key]
+        t1 = t0 + replay_span(e) * REPLAY_SLOW / SRC + REPLAY_HOLD
+        if not t0 <= lt < t1:
+            continue
+        n = e["seen_first"] - REPLAY_PAD + min(replay_span(e) - 1, int((lt - t0) * SRC / REPLAY_SLOW))
+        u = ease_io(clamp((lt - t0) / 0.4))
+        zoom = (lerp(960, e["x"], u), lerp(540, e["y"], u), lerp(1.0, REPLAY_ZOOM[key], u))
+        paste(c, main.frame("g", n), FULL, zoom=zoom)
+        if lt - t0 < 0.12:                            # a dip into the replay
+            c.paste(Image.blend(c, Image.new("RGB", c.size, BG), 0.8 * (1 - (lt - t0) / 0.12)))
+        x, y = to_stage(e["x"], e["y"], zoom)
+        r = (16 if e["minimap"] else 30) * zoom[2] * FULL[2] / 1920 + 16
+        lay = layer()
+        d = ImageDraw.Draw(lay)
+        d.ellipse([x - r, y - r, x + r, y + r], outline=AMBER + (int(200 * u),), width=3)
+        k = seen_frames(e)
+        label = (f"FRAME {n - e['seen_first'] + 1} OF {k}" if e["seen_first"] <= n <= e["seen_last"]
+                 else f"GONE AFTER {k} FRAMES" if n > e["seen_last"] else "")
+        if label:
+            d.text((x, y + r + 40), label, font=font("mono", 32), fill=AMBER + (255,), anchor="ms")
+        over(c, lay)
+        pill(c, "REPLAY · 1/4 SPEED · THE RECORDED FRAMES", smooth((lt - t0) / 0.15))
+        if key == "brief":
+            words_line(c, ["ONE", "WAS", "ON", "SCREEN", f"{k / SRC:.2f}*", "SECONDS.*"], lt, t0 + 0.1, t1 - 0.05, static=True)
+            note = f"flare {i + 1}: on screen in {k} recorded frames (60 fps), {flare_frames(e)} of them at full brightness"
+        else:
+            words_line(c, ["ONE", "WAS", "ON", "THE", "MINIMAP.*"], lt, t0 + 0.1, t1 - 0.05, static=True)
+            note = f"flare {i + 1}: on the minimap, the inset at the lower right"
+        text(c, corner, note, "monor", 24, FINE, smooth((lt - t0 - 0.1) / 0.2), anchor="rs")
         footer(c, FOOT_MAIN)
         return
     frozen = lt >= HOOK_FREEZE
+    zoom = (960, 540, 1 + HOOK_PUSH * smooth(min(lt, HOOK_FREEZE) / HOOK_FREEZE))
     n = start + int(round(min(lt, HOOK_FREEZE) * SRC))
     dim = 1.0 - 0.45 * smooth((lt - HOOK_FREEZE) / 0.35) if frozen else 1.0
-    paste(c, main.frame("g", n), FULL, dim=dim)
-    click_hud(c, n, alpha=dim, since=start)           # catches inside this clip only
+    paste(c, main.frame("g", n), FULL, dim=dim, zoom=zoom)
+    if ht["miss"] <= lt < ht["miss"] + 0.12:         # a dip out of the replays
+        c.paste(Image.blend(c, Image.new("RGB", c.size, BG), 0.8 * (1 - (lt - ht["miss"]) / 0.12)))
+    # the catch count hides while the viewer counts, and comes back beside the answer
+    hud = dim * (1 - smooth((lt - HOOK_FREEZE) / 0.3)) if lt < ht["miss"] else dim * smooth((lt - ht["miss"]) / 0.3)
+    click_hud(c, n, alpha=hud, since=start)           # catches inside this clip only
     if frozen:
-        ev = hook_flares()
-        mini = {i for i, e in enumerate(ev) if e["minimap"]}
-        short = min(range(len(ev)), key=lambda i: flare_frames(ev[i]))
-        missed = {i for i, e in enumerate(ev) if not e["caught"]}
-        assert len(mini) == 1 and missed == mini | {short}, (mini, short, missed)    # what the captions below say
-        beats = [(ht["mini"], ht["brief"], mini), (ht["brief"], ht["miss"], {short}), (ht["miss"], 99, missed)]
+        red = beat(lt, ht["miss"], 99)
         lay = layer()
         d = ImageDraw.Draw(lay)
         for i, e in enumerate(ev):
             u = (lt - HOOK_FREEZE - HOOK_MARKS - i * HOOK_STEP) / 0.18
             if u <= 0:
                 continue
-            x, y = to_full(e["x"], e["y"])
-            emph = clamp(sum(beat(lt, t0, t1) for t0, t1, F in beats if i in F))
-            rest = clamp(sum(beat(lt, t0, t1) for t0, t1, F in beats if i not in F))
-            red = beat(lt, ht["miss"], 99) if i in missed else 0.0
-            r = 30 * (0.6 + 0.4 * ease_out_back(u)) + 16 * emph
-            a = smooth(u) * (1 - 0.65 * rest)
-            col = tuple(round(lerp(p, q, red)) for p, q in zip(AMBER, ALERT))
-            w = 6 if emph > 0.5 else 4
-            d.ellipse([x - r, y - r, x + r, y + r], outline=col + (int(255 * a),), width=w)
+            x, y = to_stage(e["x"], e["y"], zoom)
+            m = red if i in missed else 0.0
+            r = 30 * (0.6 + 0.4 * ease_out_back(u)) + 16 * m
+            a = smooth(u) * (1 - 0.65 * (0.0 if i in missed else red))
+            col = tuple(round(lerp(p, q, m)) for p, q in zip(AMBER, ALERT))
+            d.ellipse([x - r, y - r, x + r, y + r], outline=col + (int(255 * a),), width=6 if m > 0.5 else 4)
             d.text((x + r + 6, y - r + 4), str(i + 1), font=font("mono", 28), fill=col + (int(255 * a),), anchor="lt")
         over(c, lay)
-        k_short = flare_frames(ev[short])
         words_line(c, ["HOW", "MANY", "DID", "YOU", "COUNT?"], lt, HOOK_FREEZE + HOOK_Q, ht["reveal"] - 0.05)
-        words_line(c, [f"{len(ev)}*", "FLARES*", "IN", "9", "SECONDS."], lt, ht["reveal"], ht["mini"] - 0.05)
-        words_line(c, ["ONE", "WAS", "ON", "THE", "MINIMAP.*"], lt, ht["mini"], ht["brief"] - 0.05)
-        words_line(c, ["ONE", "WAS", "ON", "SCREEN", f"{k_short}*", "FRAMES.*"], lt, ht["brief"], ht["miss"] - 0.05)
-        words_line(c, ["THE", "BOT", "MISSED", "BOTH.^"], lt, ht["miss"], 99)
-        notes = [(HOOK_FREEZE + HOOK_MARKS, ht["mini"], "marks: every flare found in the recorded frames"),
-                 (ht["mini"], ht["brief"], f"flare {min(mini) + 1}: on the minimap, the inset at the lower right"),
-                 (ht["brief"], ht["miss"], f"flare {short + 1}: seen in {k_short} recorded frames (60 fps)"),
-                 (ht["miss"], 99, f"flares {' and '.join(str(i + 1) for i in sorted(missed))}: no click in the bot's run log")]
-        for t0, t1, s in notes:
-            text(c, corner, s, "monor", 24, FINE, beat(lt, t0, t1, 0.25, 0.15), anchor="rs")
+        words_line(c, [f"{len(ev)}*", "FLARES*", "IN", "9", "SECONDS."], lt, ht["reveal"], ht["brief"] - 0.05, static=True)
+        words_line(c, ["THE", "BOT", "MISSED", "BOTH.^"], lt, ht["miss"], 99, static=True)
+        if lt < ht["brief"]:
+            text(c, corner, "marks: every flare found in the recorded frames", "monor", 24, FINE,
+                 beat(lt, HOOK_FREEZE + HOOK_MARKS, ht["brief"], 0.25, 0.15), anchor="rs")
+        else:
+            text(c, corner, f"flares {' and '.join(str(i + 1) for i in sorted(missed))}: no click in the bot's run log · "
+                            f"flare {short + 1} is in the corner this bot is built to miss", "monor", 24, FINE,
+                 smooth((lt - ht["miss"]) / 0.25), anchor="rs")
     else:
         words_line(c, ["60-SECOND", "GAME:", "CLICK", "EACH", "AMBER*", "FLASH."], lt, 0.0, 3.1, static=True)
         words_line(c, ["EYES", "ON", "THE", "RING.", "COUNT", "FLASHES."], lt, 3.2, HOOK_FREEZE - 0.05)
     footer(c, FOOT_MAIN)
 
 
-PREMISE_T0, BOARD_T0, CLAUDE_T0 = 49.2, 52.5, 24.0   # stretches of the run used once each (the hook has 33.6-42.6 s)
+PREMISE_T0, BOARD_T0, CLAUDE_T0 = 46.4, 52.5, 24.0   # stretches of the run used once each (the hook has 33.6-42.6 s)
 
 
 def s_premise(c, lt, dur):
@@ -506,16 +599,17 @@ def s_premise(c, lt, dur):
     # the play screen in attract (after the recorded run), the minimap and the corners pointed out
     u = lt - title_end
     t_mm, t_corner = LEAD + CUE["minimap"], LEAD + CUE["corners"]
-    t_sw = t_mm - 0.45                               # to the play screen: the minimap is only drawn during a run
+    t_sw = LEAD + CUE["screen_end"] + 0.3            # to the play screen as "the part a player has to keep checking" starts
+    za = (960, 540, 1 + 0.05 * smooth(u / max(0.5, t_sw - title_end)))   # a slow push on the attract screen
     attract = main.frame("g", mk["back_in_attract"] + 6 * SRC + int(round(u * SRC)))
     play = main.frame("g", mk["playing"] + int(round(PREMISE_T0 * SRC)) + int(round(max(0.0, lt - t_sw) * SRC)))
     if lt < t_sw:
-        paste(c, attract, FULL, dim=0.35 + 0.65 * smooth(u / 0.4))
+        paste(c, attract, FULL, dim=0.35 + 0.65 * smooth(u / 0.4), zoom=za)
     else:
         paste(c, play, FULL)
         if lt < t_sw + 0.3:
             c2 = Image.new("RGB", (W, H), BG)
-            paste(c2, attract, FULL)
+            paste(c2, attract, FULL, zoom=za)
             c.paste(Image.blend(c2, c, smooth((lt - t_sw) / 0.3)))
     lay = layer()
     d = ImageDraw.Draw(lay)
@@ -542,23 +636,17 @@ def s_play(c, lt, dur):
     main = recs()[0]
     mk = main_marks()
     cd, pl = mk["countdown"], mk["playing"]
-    t_cut = (pl - (cd - 30)) / SRC                  # attract 0.5 s before the click, then the 3 s countdown, then a later stretch
-    if lt < t_cut:
-        n = cd - 30 + int(round(lt * SRC))
-    else:
-        n = pl + 10 * SRC + int(round((lt - t_cut) * SRC))
+    n = cd - 30 + int(round(lt * SRC))              # attract 0.5 s before the click, the 3 s countdown, the 4 warm-ups, the first scored flares
+    t_pl = (pl - (cd - 30)) / SRC
     paste(c, main.frame("g", n), FULL)
     click_hud(c, n, extra=(cd,))                   # the countdown starts on the bot's click: it lights, the run's count starts at 0
-    if t_cut - 0.12 < lt < t_cut + 0.12:          # a dip across the time jump
-        a = 1 - abs(lt - t_cut) / 0.12
-        c.paste(Image.blend(c, Image.new("RGB", c.size, BG), 0.85 * a))
-    words_line(c, ["ONE", "INPUT.", "NO", "TUTORIAL."], lt, 0.15, t_cut - 0.1)
-    words_line(c, ["STAY", "IN", "THE", "RING."], lt, t_cut + 0.1, LEAD + CUE["amber"] - 0.05)
+    words_line(c, ["ONE", "INPUT.", "NO", "TUTORIAL."], lt, 0.15, t_pl - 0.1)
+    words_line(c, ["STAY", "IN", "THE", "RING."], lt, t_pl + 0.1, LEAD + CUE["amber"] - 0.05)
     words_line(c, ["CLICK", "WHEN", "AMBER*", "FLASHES."], lt, LEAD + CUE["amber"], LEAD + CUE["warmup"] - 0.1)
     words_line(c, ["4", "WARM-UPS,", "THEN", "IT", "COUNTS."], lt, LEAD + CUE["warmup"], LEAD + CUE["after"] - 0.1)
     words_line(c, ["CATCHES:", "BRIEFER.", "MISSES:", "LONGER."], lt, LEAD + CUE["after"], dur + 1)
-    if lt < t_cut:
-        text(c, (FULL[0] + FULL[2] - 10, FULL[1] + 40), "the bot's one click starts the run", "monor", 22, FINE, smooth((lt - (cd - (cd - 30)) / SRC) / 0.2), anchor="rs")
+    if lt < t_pl:
+        text(c, (FULL[0] + FULL[2] - 10, FULL[1] + 40), "the bot's one click starts the run", "monor", 24, FINE, smooth((lt - 0.5) / 0.2), anchor="rs")
     footer(c, FOOT_MAIN)
 
 
@@ -582,7 +670,7 @@ def s_map(c, lt, dur):
     paste(c, main.frame("g", n), FULL, zoom=map_zoom(lt, dur))
     words_line(c, ["AFTER", "60", "SECONDS:", "THE", "FIELD", "MAP."], lt, LEAD + 0.05, LEAD + CUE["every"] - 0.05)
     words_line(c, ["EVERY", "SPOT", "CAUGHT:", "ITS", "BRIEFEST*", "FLARE.*"], lt, LEAD + CUE["every"], LEAD + CUE["missed"] - 0.05)
-    words_line(c, ["AND", "EVERY", "SPOT", "MISSED."], lt, LEAD + CUE["missed"], t_push + 0.15)
+    words_line(c, ["AND", "EVERY", "SPOT", "NEVER", "CAUGHT."], lt, LEAD + CUE["missed"], t_push + 0.15)
     words_line(c, ["BUILT", "TO", "MISS", "THE", "LOWER^", "RIGHT.^"], lt, t_push + 0.2, LEAD + CUE["names"] - 0.05)
     words_line(c, ["THE", "MAP:", "LOWER^", "RIGHT,^", "3", "OF", "8."], lt, LEAD + CUE["names"], dur + 1)
     footer(c, FOOT_MAIN)
@@ -664,8 +752,8 @@ def s_calib(c, lt, dur):
     u0 = smooth(lt / 0.6)
     held_map_bg(c, dim=0.2, zoom=(lerp(mx, 960, u0), lerp(my, 540, u0), lerp(mz, 1.0, u0) + 0.15 * lt / dur), sharp=1 - u0)
     k, rows, orders = calib_numbers(), calib_rows(), calib_orders()
-    words_line(c, ["A", "CORNER", "IS", "NAMED", "ONLY", "WHEN", "IT", "CLEARS"], lt, 0.45, 99, y=150, size=62)
-    words_line(c, ["A", "PER-CORNER", "STATISTICAL", "SCREEN"], lt, LEAD + CUE["screen2"], 99, y=222, size=62)
+    words_line(c, ["A", "CORNER", "IS", "NAMED", "ONLY", "WHEN"], lt, 0.45, 99, y=150, size=62)
+    words_line(c, ["IT", "CLEARS", "A", "STATISTICAL", "SCREEN."], lt, LEAD + CUE["screen2"], 99, y=222, size=62)
     t1, t2 = LEAD + CUE["pct72"], LEAD + CUE["pct557"]   # "seventy-two point six" / "five point five seven"
     g1, g2 = LEAD + CUE["over3000"], LEAD + CUE["nobias"]  # "over three thousand runs" / "bots with no blind spot"
     f1 = ease_io(clamp((lt - g1 - 0.3) / max(0.5, t1 - g1 - 0.3)))   # the dots fill as the count runs, landing on the spoken number
@@ -690,8 +778,8 @@ def s_calib(c, lt, dur):
         lay = [(o[:round(hit * f1)], AMBER)] + ([(o[hit:hit + wrong], ALERT)] if f1 >= 0.999 else [])
         im = dot_grid(blind["runs"], 60, 6, 4, lay, a)
         c.paste(im, (560 - im.width // 2, 505), im)
-        text(c, (560, 840), f"1 dot = 1 run · amber: lower right named ({hit:,})", "monor", 22, MUTED, a, anchor="ms")
-        text(c, (560, 868), f"grey: no corner named ({blind['even']:,}) · red: a wrong corner ({wrong})", "monor", 22, MUTED, a, anchor="ms")
+        text(c, (560, 842), f"1 dot = 1 run · amber: lower right named ({hit:,})", "monor", 26, MUTED, a, anchor="ms")
+        text(c, (560, 872), f"grey: no corner named ({blind['even']:,}) · red: a wrong corner ({wrong})", "monor", 26, MUTED, a, anchor="ms")
     # right: the eight bots with no blind spot, 3,000 runs each
     a = smooth((lt - (t1 + 1.3)) / 0.4)
     if a > 0:
@@ -701,9 +789,8 @@ def s_calib(c, lt, dur):
             gx, gy = x0 + (j % 4) * 194, 505 + (j // 4) * 182
             im = dot_grid(r["runs"], 60, 3, 2, [(orders[1 + j][:round(r["named"] * f2)], ALERT)], a)
             c.paste(im, (gx, gy), im)
-            text(c, (gx, gy + 170), prof, "monor", 18, FINE, a)
         named = sum(rows[p]["named"] for p in EVEN_FIELD)
-        text(c, (1340, 892), f"1 dot = 1 run · red: a corner named anyway ({named:,})", "monor", 22, MUTED, a, anchor="ms")
+        text(c, (1340, 906), f"1 dot = 1 run · red: a corner named anyway ({named:,})", "monor", 26, MUTED, a, anchor="ms")
     footer(c, FOOT_CALIB, tag="BOT RUNS")
 
 
@@ -712,16 +799,16 @@ def s_spam(c, lt, dur):
     res = spam.mark("Result")
     n = res + 72 - int(round((LEAD + CUE["stamped"] + 0.2) * SRC)) + int(round(lt * SRC))
     t_st = LEAD + CUE["stamped"] + 0.3
-    zp = 1 + 0.12 * ease_io(clamp((lt - t_st) / max(0.5, dur - t_st)))
-    paste(c, spam.frame("g", n), FULL, zoom=(1500, 400, zp) if zp > 1.0005 else None)   # onto UNRELIABLE and the false alarms
+    zp = 1 + 0.03 * ease_io(clamp((lt - t_st) / max(0.5, dur - t_st)))
+    paste(c, spam.frame("g", n), FULL, zoom=(960, 540, zp) if zp > 1.0005 else None)
     k = calib_numbers()
     t_all = LEAD + CUE["every3000"]                  # "Every one of three thousand button-masher runs was."
     words_line(c, ["STAMPED,", "NOT", "RANKED."], lt, LEAD + CUE["stamped"] + 0.5, t_all - 0.05)
     words_line(c, ["ALL", f"{k['clicker_n']:,}*", "MASHER", "RUNS:", "STAMPED."], lt, t_all, dur + 1)
-    text(c, (FULL[0] + FULL[2] - 8, FULL[1] + FULL[3] - 12),
-         f"bench/finding-calibration.md: clicker bot, {k['clicker_n']:,} runs, {k['clicker']:.2f}% unranked", "monor", 24, FINE,
-         smooth((lt - t_all) / 0.3), anchor="rs")
-    footer(c, FOOT_SPAM)
+    if lt < t_all:
+        footer(c, FOOT_SPAM)
+    else:
+        footer(c, f"bench/finding-calibration.md: clicker bot, {k['clicker_n']:,} runs, {k['clicker']:.2f}% unranked", tag="BOT RUNS")
 
 
 def s_board(c, lt, dur):
@@ -745,11 +832,15 @@ def s_board(c, lt, dur):
     else:
         # the finished run held on the second screen (JUST IN), then the row on today's board
         n = just_in - 30 + int(round((lt - t_grow - 0.5) * SRC))
-        zj = 1 + 0.10 * ease_io(clamp((lt - t_grow - 0.5) / max(0.5, dur - t_grow - 0.5)))
-        paste(c, main.frame("b", n), FULL, zoom=(1245, 610, zj) if zj > 1.0005 else None)   # onto the JUST IN panel
+        paste(c, main.frame("b", n), FULL)
         if lt < t_grow + 0.75:
             a = 1 - smooth((lt - t_grow - 0.5) / 0.25)
             c.paste(Image.blend(c, Image.new("RGB", c.size, BG), 0.6 * a))
+        a = smooth((lt - t_grow - 0.8) / 0.3)         # the play window at the same moment: its result, then its auto-reset to attract
+        if a > 0:
+            pr = (FULL[0] + 24, 640, 384, 216)                 # under row 7, above the board's own footer line
+            paste(c, main.frame("g", n), pr, dim=a)
+            text(c, (pr[0], pr[1] - 12), "PLAY SCREEN, SAME MOMENT · AUTO-RESET TO ATTRACT", "mono", 20, MUTED, a)
         words_line(c, ["TWO", "WINDOWS.", "ONE", "PROCESS."], lt, LEAD + CUE["windows"], LEAD + CUE["recorded"] - 0.05)
         words_line(c, ["RECORDED", "WITH", "NETWORKING", "BLOCKED."], lt, LEAD + CUE["recorded"], dur + 1)
     footer(c, FOOT_BOARD)
@@ -839,18 +930,24 @@ def s_numbers(c, lt, dur):
          "monor", 24, MUTED, smooth((lt - 0.2) / 0.4))
     hours = k["h3_hours"]
     rows = [  # (on, value to count to or None, decimals, suffix, label if no count, description, source, colour)
-        (LEAD + CUE["h1"], 1000, 0, "", None, "bot sessions on the logic core", "bench/soak-h1-summary.txt", INK),
+        (LEAD + CUE["h1"], 1000, 0, "", None, "bot sessions on the logic core", "bench/soak-h1-summary.txt · run on cfe2e64, before the booth fixes", INK),
         (LEAD + CUE["h2"], 1000, 0, "", None, f"sessions on the real scene, headless · all {k['h2_match']} finished runs match the core",
-         f"bench/soak-h2-p4b-summary.txt · the other {k['h2_walk']} were walk-aways", INK),
+         f"bench/soak-h2-p4b-summary.txt · re-run on fc11832 · the other {k['h2_walk']} were walk-aways", INK),
         (LEAD + CUE["h3"], float(hours), len(hours.split(".")[1]) if "." in hours else 0, " h", None,
-         f"real time, both windows · {k['h3_sessions']} sessions", "bench/soak-h3-summary.txt", INK),
+         f"real time, both windows · {k['h3_sessions']} sessions", "bench/soak-h3-summary.txt · run on ba13e0f, before the booth fixes", INK),
         (LEAD + CUE["amended"], 3, 0, "", None, "metrics amended after the first run (M1, M3, M5)", "bench/soak-summary.md", MUTED),
         (LEAD + CUE["fail"], None, 0, "", "FAIL", f"frame work under load · p95 {k['m6_p95']} ms, limit {k['m6_limit']} ms, not amended",
          "bench/soak-summary.md", ALERT),
     ]
     for i, (t_on, val, dec, suf, label, desc, src, col) in enumerate(rows):
         u = (lt - t_on) / 0.3
-        if u <= 0:
+        if u <= 0:                                   # waiting for its line: a ghost of the row
+            g = 0.2 * smooth((lt - 0.4 - i * 0.08) / 0.3)
+            y = 350 + i * 118
+            text(c, (160, y + 50), "—", "disp", 96, MUTED, g)
+            text(c, (520, y + 16), desc, "body", 36, INK, g)
+            text(c, (520, y + 56), src, "monor", 22, MUTED, g)
+            ImageDraw.Draw(c).line([(160, y + 78), (W - 160, y + 78)], fill=RULE, width=1)
             continue
         a = smooth(u)
         y = 350 + i * 118
@@ -968,7 +1065,7 @@ def s_junie(c, lt, dur):
     a = panel_alpha(pb, pc)
     if a > 0:
         text(c, (x0, 190), "J6 · read-only audit for booth hazards", "mono", 30, INK, a)
-        text(c, (x0, 232), "we checked each finding · 5 fixes in 0e085a4", "monor", 25, AMBER, a)
+        text(c, (x0, 232), "each finding checked against the code · 5 fixes in 0e085a4", "monor", 25, AMBER, a)
         w1 = font("disp", 150).getlength("49.3 µs")
         text(c, (x0, 420), "49.3 µs", "disp", 150, MUTED, a)
         d = ImageDraw.Draw(c)
@@ -982,7 +1079,7 @@ def s_junie(c, lt, dur):
     a = panel_alpha(pc, pd)
     if a > 0:
         text(c, (x0, 190), "J4 · LiveMapQueue: 10 s delay, 8 s hold", "mono", 30, INK, a)
-        text(c, (x0, 232), "163-line class · 22 test methods · drives the second screen", "monor", 25, AMBER, a)
+        text(c, (x0, 232), "163-line class · 22 test methods · times the second screen's live map", "monor", 25, AMBER, a)
         mk = main_marks()
         n = mk["playing"] + 34 * SRC + int(round((lt - pc) * SRC))
         im = main.frame("b", n)
@@ -1011,11 +1108,11 @@ def s_end(c, lt, dur):
     text(c, (64, 172), f"FIELD MAP · BOT RUN · SEED {SEED_MAIN}", "mono", 20, MUTED, smooth(lt / 0.5))
     x = 1200
     text(c, (x, 350), "GLANCE", "disp", 190, INK, smooth((lt - 0.15) / 0.4))
-    text(c, (x, 404), "60 seconds · one click · booth game", "mono", 26, AMBER, smooth((lt - 0.25) / 0.4))
+    text(c, (x, 404), "60 seconds · one input · booth game", "mono", 26, AMBER, smooth((lt - 0.25) / 0.4))
     text(c, (x, 470), "Which corner do you", "body", 44, INK, smooth((lt - 0.35) / 0.4))
     text(c, (x, 522), "notice least?", "body", 44, INK, smooth((lt - 0.45) / 0.4))
     text(c, (x, 610), "github.com/edycutjong/glance", "mono", 30, INK, smooth((lt - 0.8) / 0.4))
-    text(c, (x, 662), "try the edge", "monor", 24, MUTED, smooth((lt - 0.9) / 0.4))
+    text(c, (x, 662), "try the edge: 4 flares in your browser", "monor", 24, MUTED, smooth((lt - 0.9) / 0.4))
     text(c, (x, 700), "edycutjong.github.io/glance", "mono", 30, INK, smooth((lt - 0.95) / 0.4))
     text(c, (x, 774), "Godot 4 · C# · offline · MIT", "monor", 24, MUTED, smooth((lt - 1.0) / 0.4))
     text(c, (W / 2, 960), "made for the Cloud9 x JetBrains hackathon", "monor", 24, FINE, smooth((lt - 1.2) / 0.4), anchor="ms")
@@ -1039,7 +1136,7 @@ def timeline() -> list[dict]:
         if sid == "crash":
             dur = max(dur, 3.0 + max(0.4, f["relaunch"]) + 5.0)
         if sid == "end":
-            dur = max(dur, 7.0)
+            dur = max(dur, 5.5)
         scenes.append(dict(id=sid, dur=round(dur, 3), vo=[slug, round(extra_lead + LEAD, 3)], fn=fn))
     t = 0.0
     for s in scenes:
@@ -1196,9 +1293,7 @@ def mix_audio(scenes, out: Path):
     h = S["hook"]
     place(game, game_clip("main", hook_start(), HOOK_FREEZE + 0.6), h["t0"], 1.0, 0.05, 0.6)
     p = S["play"]
-    t_cut = (mk["playing"] - (mk["countdown"] - 30)) / SRC
-    place(game, game_clip("main", mk["countdown"] - 30, t_cut), p["t0"], 0.9, 0.2, 0.08)
-    place(game, game_clip("main", mk["playing"] + 10 * SRC, p["dur"] - t_cut), p["t0"] + t_cut, 0.9, 0.08, 0.3)
+    place(game, game_clip("main", mk["countdown"] - 30, p["dur"]), p["t0"], 0.9, 0.2, 0.3)
     m = S["map"]
     place(game, game_clip("main", mk["result"] - 30, min(m["dur"], 12.5)), m["t0"], 0.9, 0.1, 0.6)
     sp = S["spam"]
@@ -1214,8 +1309,8 @@ def mix_audio(scenes, out: Path):
         for i, _ in enumerate(hook_flares()):          # the Field Map's own dot cues, one per mark, rising like a count
             place(game, read_wav(cues / f"Dot{i % 12:02d}.wav"), h["t0"] + HOOK_FREEZE + HOOK_MARKS + i * HOOK_STEP, 0.5)
         ht = hook_times()
-        place(game, read_wav(cues / "CatchMinimap.wav"), h["t0"] + ht["mini"], 0.45)   # the minimap flare stands out
-        place(game, read_wav(cues / "CatchOuter.wav"), h["t0"] + ht["brief"], 0.45)    # the 4-frame flare stands out
+        place(game, read_wav(cues / "Dot05.wav"), h["t0"] + ht["brief"], 0.5)          # into the replays
+        place(game, read_wav(cues / "Dot08.wav"), h["t0"] + ht["mini"], 0.5)
         place(game, read_wav(cues / "RingLost.wav"), h["t0"] + ht["miss"], 0.35)       # the bot missed both
         place(game, read_wav(cues / "RunEnd.wav"), h["t0"] + ht["ff"], 0.55)           # the jump to the run's end
         c = S["calib"]                                 # the stamp cue as each calibration number lands
@@ -1238,9 +1333,13 @@ def mix_audio(scenes, out: Path):
     bp = DEMO / "audio/background.mp3"
     if bp.exists():
         src = decode(bp)
-        t_bed = S["hook"]["t0"] + HOOK_FREEZE
+        t_bed = S["hook"]["t0"]                       # from the first frame: under the live clip at half, full from the freeze
         reps = int(math.ceil((n - t_bed * SR) / len(src))) + 1
-        place(bed, np.concatenate([src] * reps), t_bed, 0.16, 3.0, 2.5)
+        place(bed, np.concatenate([src] * reps), t_bed, 0.16, 1.5, 2.5)
+        k0, k1 = int(HOOK_FREEZE * SR), int((HOOK_FREEZE + 0.6) * SR)
+        g = np.ones(n, np.float32)
+        g[:k0], g[k0:k1] = 0.5, np.linspace(0.5, 1.0, k1 - k0)
+        bed *= g[:, None]
         bed *= (1 - 0.55 * voice)[:, None]
     mix = game + vo + bed
     pk = float(np.abs(mix).max())

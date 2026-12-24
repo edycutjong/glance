@@ -12,7 +12,9 @@ Bots play through the session API (no OS mouse events, no cursor drawn). No huma
 
 ## hook: amber flare discs found in the recorded play frames from 33.6 s to 42.6 s after play starts (frames 2286-2826 at 60 fps; demo_edit.py hook_flares)
   7 flares in the clip's 9 seconds, at 34.000, 35.267, 36.400, 37.433, 38.800, 40.200 and 41.600 s after play starts
-  recorded frames each flare was seen in (60 fps): 9, 8, 7, 6, 6, 4, 7. Flare 6 (40.200 s, at x 1666, y 699: lower right) was seen in 4 frames;
+  recorded frames each flare was at full brightness (60 fps): 9, 8, 7, 6, 6, 4, 7; on screen at all, the 30 ms fade-in and fade-out included
+  (Run.cs FlareAlpha; centre pixel more than 16 of 255 off the background): 11, 10, 9, 10, 9, 8, 9. Flare 6 (40.200 s, at x 1666, y 699:
+  lower right, the corner this bot is built to miss) was on screen in 8 frames (2680-2687), 0.13 s, 4 of them at full brightness;
   flare 7 (41.600 s, at x 1654, y 814) is on the minimap (src/Glance.Core/Constants.cs MinimapLeft 1580, MinimapTop 740: the inset at the lower right).
   the bot's clicks in its run log (runs/01MAM6NF3G8A0M00HR4MYPBS36.json, clicks_ms, ms after play starts): 29 in the run; 5 in the clip,
   at 34396, 35751, 36760, 37808 and 39321 ms, one inside each of flares 1-5's response windows (Constants.cs MinResponseMs 120, MaxResponseMs 1000);
@@ -38,3 +40,9 @@ Bots play through the session API (no OS mouse events, no cursor drawn). No huma
 ## calibration unit charts in the edit (one dot per run; counts from the table in bench/finding-calibration.md)
   blind-lower-right, 3,000 runs: 2,178 named lower right, 819 named no corner, 3 named a wrong corner (2,181 - 2,178)
   the 8 even-field bots, 24,000 runs: a corner named in 1,337 (189 + 202 + 190 + 176 + 182 + 88 + 128 + 182) = 5.57%
+
+## Junie card in the edit (docs/JUNIE-LOG.md, git history)
+  5 real tasks: J1, J2, J3, J4, J6 (docs/JUNIE-LOG.md task table; J5 was not given to Junie). J3: 31 cases, 28 passed, 3 failed and were skipped
+  as findings (docs/JUNIE-LOG.md J3 row; README "three failing cases"), on 2 store bugs (2c0c3d4 subject: "the two store bugs").
+  The diff excerpt skips 5 and 2 added lines (git show 2c0c3d4 -- src/Glance.Core/LeaderboardStore.cs; demo_edit.py counts them).
+  J6: 5 fixes in 0e085a4 (its subject lists five).
