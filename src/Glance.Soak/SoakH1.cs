@@ -328,7 +328,7 @@ internal static class SoakH1
         var badLines = 0;
         foreach (var line in raw)
         {
-            try { parsed.Add(JsonDocument.Parse(line).RootElement.Clone()); }
+            try { parsed.Add(JsonElement.Parse(line)); }
             catch (JsonException) { badLines++; }
         }
         var ids = parsed.Select(e => e.GetProperty("id").GetString()!).ToList();
