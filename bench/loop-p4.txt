@@ -1,0 +1,32 @@
+# scripts/loop.sh 3 at commit 82cab9f (src = HEAD at writing), Apple M1 Max, 4.8.stable.mono.official.6b1d9928d, dotnet 10.0.405, 2026-12-24
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Time Elapsed 00:00:01.09
+STORE dir=<tmp> today=0 ranked=0 truncated=0 garbage=0 wrong_version=0 duplicates=0 orphans=0 missing_traces=0
+BOARD mode=headless
+STATE Attract->Countdown t=1500
+STATE Countdown->Playing t=4516
+STATE Playing->Result t=64516
+SAVED id=01MAKSD60Y96DSCZFVZ2XSPW0Y callsign=AMBER-LLAMA ranked=True today=1
+RUN seed=20261226 score=487 stamp=None det=0.3014 fix=0.8303 fa=0 ring_losses=2 edge_ms=172 caught=25/36 finding="Even field this run: no corner stood out (3 · 7 · 7 · 5 of 8 flares each)" minimap=3/4
+BOT MATCH session=1
+STATE Result->Attract t=80500
+STATE Attract->Countdown t=82000
+STATE Countdown->Playing t=85000
+STATE Playing->Result t=145000
+SAVED id=01MAKSD632845YC37BVF4S53HY callsign=AZURE-HERON ranked=True today=2
+RUN seed=20261227 score=499 stamp=None det=0.3015 fix=0.8647 fa=0 ring_losses=2 edge_ms=155 caught=25/36 finding="This run, lower right was your least-noticed corner: 3 of 8 flares there, 21 of 24 elsewhere" minimap=1/4
+BOT MATCH session=2
+STATE Result->Attract t=161016
+STATE Attract->Countdown t=162516
+STATE Countdown->Playing t=165516
+STATE Playing->Result t=225516
+SAVED id=01MAKSD648P7R2TG2CATDEJT6J callsign=MELLOW-FINCH ranked=True today=3
+RUN seed=20261228 score=474 stamp=None det=0.2909 fix=0.8150 fa=0 ring_losses=2 edge_ms=237 caught=26/36 finding="Even field this run: no corner stood out (4 · 5 · 6 · 7 of 8 flares each)" minimap=4/4
+BOT MATCH session=3
+STATE Result->Attract t=241516
+LOOP PASS sessions=3 mismatches=0 back_in_attract=true live_run=False
+loop: session 1 == bench/demo-run.json (seed 20261226, score 487)
+KEYS PASS F1_overlay=ok CtrlShift1_overlay_off=ok F6_reduced_motion=ok F5_mute=ok CtrlShift5_unmute=ok F4_csv=ok F3_once_keeps_day=ok F3_twice_archives=ok F2_second_screen_noop=ok csv_before=1
+loop: OK (3 sessions)
