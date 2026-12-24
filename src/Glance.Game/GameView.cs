@@ -1167,7 +1167,8 @@ public partial class GameView : Node2D, IBoardFeed
                 {
                     var t = playStart + clicks[_botClick];
                     FeedBotRing(t - playStart);
-                    _session.Click(t);
+                    // same feedback a player gets for the same click (catch pulse, catch or false-alarm sound)
+                    Feedback(_session.Click(t), t);
                     _botClick++;
                 }
                 FeedBotRing(Math.Min(now - playStart, Constants.RunLengthMs));
