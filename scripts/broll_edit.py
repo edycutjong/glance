@@ -104,8 +104,10 @@ def cuts(marks: dict) -> dict:
             dict(t0=1.6, t1=2.9, words=["STAY", "IN", "THE", "RING."]),
             dict(t0=3.0, t1=4.4, words=["CLICK", "WHEN", "AMBER*", "FLASHES."]),
             dict(t0=4.9, t1=7.2, words=["SECOND", "SCREEN,", "10", "SECONDS", "BEHIND."]),
-            dict(t0=8.4, t1=10.2, words=["WHICH", "CORNER", "DID", "IT", "NOTICE", "LEAST?"]),
-            dict(t0=10.4, t1=11.8, words=["THIS", "BOT", "RUN:", "LOWER^", "RIGHT.^"]),
+            dict(t0=8.0, t1=9.75, words=["WHICH", "CORNER", "DID", "IT", "NOTICE", "LEAST?"]),
+            dict(t0=9.85, t1=11.85, words=["THIS", "BOT", "RUN:", "LOWER^", "RIGHT.^"]),
+            # the opening question fades back in over the last frames, so the caption loops as cleanly as the picture
+            dict(t0=11.85, t1=99.0, words=["WHICH", "CORNER", "DO", "YOU", "NOTICE", "LEAST?"], static=True, fade=0.15),
         ],
         "labels": [dict(t0=4.85, t1=7.25)],
     }
@@ -126,7 +128,7 @@ def cuts(marks: dict) -> dict:
             dict(name="board", t0=10.85, t1=14.3, play0=hold + f(7.6), board0=None,
                  layout=[(0, OFF_LEFT, BOARD_FULL)], fade_in=0.2, fade_out=0.25),
             # and the play screen back in attract for the next player
-            dict(name="attract", t0=14.15, t1=17.0, play0=back + f(6.0), board0=None,
+            dict(name="attract", t0=14.22, t1=17.0, play0=back + f(6.0), board0=None,
                  layout=[(0, FULL, OFF_RIGHT)], fade_in=0.25, fade_out=0.0),
         ],
         "loop_into": None,
@@ -136,7 +138,7 @@ def cuts(marks: dict) -> dict:
             dict(t0=4.95, t1=6.95, words=["CLICK", "WHEN", "AMBER*", "FLASHES."]),
             dict(t0=7.5, t1=8.95, words=["SECOND", "SCREEN,", "10", "SECONDS", "BEHIND,"]),
             dict(t0=9.0, t1=10.3, words=["PAINTED", "LATE", "ON", "PURPOSE."]),
-            dict(t0=11.1, t1=14.0, words=["SAVED", "AND", "RANKED.", "NO", "NETWORK."]),
+            dict(t0=11.1, t1=14.0, words=["SAVED.", "LEAST", "NOTICED:", "LOWER^", "RIGHT.^"]),
             dict(t0=14.5, t1=16.8, words=["READY", "FOR", "THE", "NEXT", "PLAYER."]),
         ],
         "labels": [dict(t0=7.4, t1=10.3)],
@@ -251,6 +253,7 @@ def draw_caption(canvas: Image.Image, cap: dict, t: float):
     total = sum(widths) + space * (len(words) - 1)
     x = (W - total) / 2
     out_u = smooth((t - (cap["t1"] - 0.2)) / 0.2)
+    in_a = smooth((t - cap["t0"]) / cap["fade"]) if cap.get("fade") else 1.0
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     for i, (w, cw) in enumerate(zip(words, widths)):
@@ -259,7 +262,7 @@ def draw_caption(canvas: Image.Image, cap: dict, t: float):
         if u <= 0:
             x += cw + space
             continue
-        a = smooth(u) * (1 - out_u)
+        a = smooth(u) * (1 - out_u) * in_a
         dy = 16 * (1 - ease_out_back(u))
         col = AMBER if w.endswith("*") else ALERT if w.endswith("^") else INK
         d.text((x, BAND_Y + dy), clean[i], font=disp, fill=col + (int(255 * a),), anchor="lm")

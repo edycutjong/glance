@@ -49,7 +49,7 @@ Rows marked † are reconstructed from the run logs read while working; their ra
 | 1 † | H1 | first run: wall-clock M5, no warm-up, harness retained every RunResult | M1 FAIL (slope 6,784 B/session: the harness's own retention), M2 FAIL (ratio 1.111), M5 FAIL (cold first 100 sessions median 3.11 ms vs 0.83 ms steady; p95/p50 3.57) |
 | 2 † | H1 | harness retains nothing per session; warm-up pass; control for the board | M1 raw FAIL (2,293 B/session = the board's own entries, control 2,419 KB), M2 PASS, M5 FAIL (2.30) |
 | 3–12 † | H1 (10 runs) | M5 in CPU time; QoS on performance cores; ring ticks fed before Activity(); then the amended criteria added (last 3 of the 10) | M5 as written: ratios 1.62–2.27 in the first 7 (2 of 7 passed both halves) and 2.11, 2.26, 2.20 in the last 3 (all FAIL as written): 11 of the 13 CPU-time runs in total failed as written |
-| 13–15 | H1 (3 runs) | final code `cfe2e64` | all three: verdict PASS as amended; M5 as written FAIL (2.33, 2.11, 2.22 †); bench/ holds run 15 (ratio 2.22) |
+| 13–15 | H1 (3 runs) | code at `cfe2e64` | all three: verdict PASS as amended; M5 as written FAIL (2.33, 2.11, 2.22 †); bench/ holds run 15 (ratio 2.22) |
 | 16 | H4 | smoke 14 trials †, then 50 | 50/50 PASS |
 | 17–19 † | H2 (3 runs; the last is kept) | scene soak; ring-tick order fix (scene result vs the bot's own run differed in `fix` at the 4th decimal until Activity() moved after the ring feed); control measured in-scene instead of borrowed from H1 | final: PASS (BOT MATCH 961/961) |
 | 20 † | H3 smoke | 4 min; found the soak never ended when the last session was an abort (RunAborted fires after the Attract transition) and the lag sampler was gated off in sim time; both fixed | |

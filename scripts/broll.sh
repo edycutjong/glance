@@ -8,7 +8,7 @@ RUN="$1"; OUT="$2"; WHAT="${3:-both}"
 edit() { uv run --quiet --with pillow --with numpy python scripts/broll_edit.py "$RUN/rec" "$1" "$OUT/$1"; }
 if [[ "$WHAT" != x ]]; then
   rm -rf "$OUT/gif"; edit gif
-  gifski --quiet --fps 30 --width 1280 --quality 92 -o docs/broll.gif "$OUT"/gif/frames/*.png
+  gifski --quiet --fps 30 --width 1280 --quality 100 -o docs/broll.gif "$OUT"/gif/frames/*.png
   echo "GIF docs/broll.gif $(stat -f %z docs/broll.gif) bytes"
 fi
 if [[ "$WHAT" != gif ]]; then
