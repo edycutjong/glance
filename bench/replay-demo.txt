@@ -3,7 +3,7 @@
 # What: play the fixed demo bot run (seed 20261226, bot blind-lower-right, the run in demo-run.json) on Glance.Core,
 # serialize its trace to JSON, parse it back, run Run.Replay on it, and compare the score, every per-spot best time,
 # the finding, false alarms, ring losses and edge speed. The architecture diagram's replay band draws both maps from this.
-# How: a scratch console project (net10.0) with one ProjectReference to src/Glance.Core/Glance.Core.csproj and the
+# How: a scratch console project (net10.0, Nullable and ImplicitUsings enabled) with one ProjectReference to src/Glance.Core/Glance.Core.csproj and the
 # Program.cs below, run with 'dotnet run -c Release'. src/ at commit 0db5f9b (identical to 573de8e).
 # The program is not part of the repo's build or tests; the general check is soak-h1-summary.txt M10 (50/50).
 #
