@@ -9,6 +9,7 @@ config/name="GLANCE"
 config/description="A 60-second peripheral-awareness booth game with an offline second-screen leaderboard."
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
+config/icon="res://assets/icon.png"
 
 [display]
 

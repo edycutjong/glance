@@ -89,7 +89,7 @@ public sealed class FieldMapPainter
     /// <paramref name="display"/> and <paramref name="stamp"/> add the in-panel headline and the attribution line,
     /// so a cropped screenshot still says what it is and whose run it was.
     /// </summary>
-    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true, Font? display = null, string? stamp = null, bool inset = true, bool printHead = false)
+    public void Draw(CanvasItem ci, Rect2 area, float tMs, Font font, float alpha = 1f, bool showNumerals = true, Font? display = null, string? stamp = null, bool inset = true, bool printHead = false, IReadOnlyList<Rect2>? clear = null)
     {
         var sx = area.Size.X / (float)Constants.CanvasWidth;
         var sy = area.Size.Y / (float)Constants.CanvasHeight;
@@ -171,7 +171,12 @@ public sealed class FieldMapPainter
             {
                 continue; // a ghost behind other content: the inset box would read as a stray rectangle
             }
-            var r = mini ? SpotRadius * 0.6f : SpotRadius;
+            // spots shrink with a smaller map (the board's panel), like the live map, so the LIVE and JUST IN maps match
+            var r = (mini ? SpotRadius * 0.6f : SpotRadius) * Mathf.Clamp(area.Size.X / 1344f, 0.6f, 1f);
+            if (clear is not null && clear.Any(z => z.Intersects(new Rect2(p - new Vector2(r + 10, r + 10), new Vector2(2 * (r + 10), 2 * (r + 10))))))
+            {
+                continue; // a ghost spot never sits under text: the clear zones keep every word on plain ground
+            }
             var since = tMs - _revealAtMs[loc];
             var lit = _result.BestMs[loc] is not null && since >= 0;
             // once a corner is named, everything outside it steps back; caught spots stay clearly amber,
@@ -410,6 +415,11 @@ public sealed class FieldMapPainter
             // is one of this corner's own spots and the count in the headline is the count a viewer makes
             L(new Vector2(max.X, mmg.Position.Y), Vector2.Left, Vector2.Up);
             L(new Vector2(mmg.Position.X, max.Y), Vector2.Left, Vector2.Up);
+            if (mmg.Position.Y - min.Y < (2 * arm) + 24)
+            {
+                // the stepped right edge is short: its two arms would stop a few px apart and read as a broken line
+                ci.DrawLine(new Vector2(max.X, min.Y), new Vector2(max.X, mmg.Position.Y), col, w);
+            }
         }
         else
         {
