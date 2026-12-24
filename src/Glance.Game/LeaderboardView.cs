@@ -580,7 +580,10 @@ public partial class LeaderboardView : Node2D
             justIn.Draw(this, map, reduced ? float.MaxValue : justIn.BloomEndMs + age, _data, 1f, showNumerals: words, display: words ? _display : null);
             DrawRect(map, Tokens.Rule, false, 2f);
             var lineAlpha = ta * (reduced ? 1f : Mathf.Clamp((age - 250) / 400f, 0f, 1f));
-            DrawMultilineString(_body, new Vector2(map.Position.X, map.End.Y + 50), justIn.Result.Finding.Sentence() + ".", HorizontalAlignment.Left, map.Size.X, 32, 2, Tokens.Ink.WithAlpha(lineAlpha));
+            var sentence = justIn.Result.Finding.Sentence() + ".";
+            var one = _body.GetStringSize(sentence, HorizontalAlignment.Left, -1, 32).X;
+            var wrap = one <= map.Size.X ? map.Size.X : Mathf.Min(map.Size.X, (one * 0.5f) + 60f); // two balanced lines, never one orphan word
+            DrawMultilineString(_body, new Vector2(map.Position.X, map.End.Y + 50), sentence, HorizontalAlignment.Left, wrap, 32, 2, Tokens.Ink.WithAlpha(lineAlpha));
         }
         else if (playing)
         {

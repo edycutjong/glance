@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLANCE booth kit: which corner do you notice least?</title>
+<meta name="description" content="Set up GLANCE at a booth: a 60-second game that finds the screen corner you notice least, with a live second-screen leaderboard that needs no network.">
+<meta name="author" content="Edy Cu Tjong">
+<meta name="theme-color" content="#0E100F">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-512.png" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="assets/icon-512.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GLANCE">
+<meta property="og:title" content="GLANCE booth kit: which corner do you notice least?">
+<meta property="og:description" content="A 60-second booth game about the edge of the screen, with an offline live leaderboard.">
+<meta property="og:url" content="https://edycutjong.github.io/glance/">
+<meta property="og:image" content="https://edycutjong.github.io/glance/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="GLANCE: a dark printout of test spots; the noticed ones are amber, each with its milliseconds.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="GLANCE booth kit: which corner do you notice least?">
+<meta name="twitter:description" content="A 60-second booth game about the edge of the screen, with an offline live leaderboard.">
+<meta name="twitter:image" content="https://edycutjong.github.io/glance/og.png">
+<link rel="preload" href="fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/atkinson-hyperlegible-regular.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Tokens: design.md §4, the same values the game draws with (Tokens.cs). Amber means "noticed" and nothing else. */
+@font-face { font-family: "Big Shoulders Display"; src: url("fonts/big-shoulders-display.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/ibm-plex-mono-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+:root {
+  --bg: #0E100F; --ink: #ECE7D6; --muted: #8E9087; --before: #666A66; --after: #FFB020; --alert: #E5484D; --rule: #262A27;
+  --raise: #151816;
+  --font-display: "Big Shoulders Display", "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Atkinson Hyperlegible", "Helvetica Neue", Arial, sans-serif;
+  --font-data: "IBM Plex Mono", "SF Mono", Menlo, monospace;
+  --t-fast: 140ms; --t-med: 260ms; --ease: cubic-bezier(.2,.7,.2,1);
+  --wrap: 1180px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 18px/1.6 var(--font-body); -webkit-font-smoothing: antialiased; }
+img { max-width: 100%; height: auto; display: block; }
+a { color: inherit; }
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+.caps { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .02em; }
+.data { font-family: var(--font-data); }
+.muted { color: var(--muted); }
+.skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--bg); padding: 8px 14px; z-index: 50; }
+.skip:focus { left: 8px; }
+
+/* ---------- interaction utilities (every control answers: hover raises contrast, press shifts and flashes) ---------- */
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border: 2px solid var(--ink); background: transparent; color: var(--ink);
+  font: 600 22px/1 var(--font-display); letter-spacing: .04em; text-transform: uppercase; text-decoration: none; cursor: pointer;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), box-shadow var(--t-med) var(--ease); }
+.btn:hover { background: var(--ink); color: var(--bg); }
+.btn:active { transform: translateY(2px); border-color: var(--after); box-shadow: 0 0 0 3px var(--after); }
+.btn-solid { background: var(--ink); color: var(--bg); }
+.btn-solid:hover { background: #fff; border-color: #fff; box-shadow: 0 6px 24px rgba(236,231,214,.16); }
+.btn-quiet { border-color: var(--rule); color: var(--muted); }
+.btn-quiet:hover { border-color: var(--ink); background: transparent; color: var(--ink); }
+.link-quiet { color: var(--muted); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; transition: color var(--t-fast) var(--ease), text-decoration-color var(--t-fast) var(--ease); }
+.link-quiet:hover { color: var(--ink); text-decoration-color: var(--ink); }
+.link-quiet:active { color: var(--after); }
+
+/* ---------- header strip: the printout's header ---------- */
+.strip { position: sticky; top: 0; z-index: 20; background: rgba(14,16,15,.94); backdrop-filter: blur(6px); border-bottom: 2px solid var(--rule); }
+.strip .wrap { display: flex; align-items: center; gap: 22px; height: 62px; }
+.mark { display: inline-flex; align-items: baseline; gap: 2px; text-decoration: none; font: 800 30px/1 var(--font-display); letter-spacing: .02em; transition: opacity var(--t-fast); }
+.mark:hover { opacity: .82; }
+.mark .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--after); align-self: flex-start; margin-top: 2px; }
+.strip .tag { font: 500 18px/1 var(--font-display); letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+.strip nav { margin-left: auto; display: flex; gap: 4px; }
+.strip nav a { font: 500 18px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: var(--muted); padding: 10px 10px; border-bottom: 2px solid transparent; transition: color var(--t-fast), border-color var(--t-fast); }
+.strip nav a:hover { color: var(--ink); border-bottom-color: var(--ink); }
+.strip nav a:active { color: var(--after); }
+
+/* ---------- hero ---------- */
+.hero { position: relative; padding: 56px 0 40px; overflow: hidden; }
+.eyebrow { font: 500 19px/1.3 var(--font-display); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+h1 { font: 800 clamp(56px, 8.6vw, 124px)/.92 var(--font-display); text-transform: uppercase; letter-spacing: .005em; margin: 0 0 24px; max-width: 11ch; }
+h1 .q { color: var(--muted); }
+.lede { font-size: 21px; max-width: 60ch; margin: 0 0 28px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.fine { font-size: 15px; color: var(--muted); max-width: 70ch; margin: 0; }
+.booth { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: end; }
+.screen { position: relative; margin: 0; }
+.screen .bezel { border: 2px solid var(--rule); background: #050605; padding: 10px; border-radius: 6px; box-shadow: 0 30px 60px rgba(0,0,0,.45); transition: transform var(--t-med) var(--ease), border-color var(--t-med); }
+.screen:hover .bezel { transform: translateY(-3px); border-color: #3a3f3b; }
+.screen img { border-radius: 2px; }
+.screen figcaption { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; font: 500 17px/1.3 var(--font-display); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.screen figcaption b { color: var(--ink); font-weight: 600; }
+.botnote { margin-top: 14px; font-size: 15px; color: var(--muted); }
+
+/* the page's own flares: three blink at the edge of the hero, once, while it is in view */
+.flare { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 0; padding: 0; background: var(--after); opacity: 0; cursor: pointer; z-index: 5; }
+.flare.on { animation: flare 320ms linear forwards; }
+.flare.caught { animation: none; opacity: 1; background: transparent; box-shadow: 0 0 0 2px var(--after); transform: scale(2.2); opacity: 0; transition: transform 380ms var(--ease), opacity 380ms var(--ease); }
+@keyframes flare { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+.toy { min-height: 1.6em; margin: 14px 0 0; font-size: 16px; color: var(--muted); }
+.toy b { color: var(--ink); font-family: var(--font-data); font-weight: 400; }
+.toy button { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; transition: color var(--t-fast); }
+.toy button:hover { color: var(--ink); }
+
+/* ---------- sections ---------- */
+section { padding: 72px 0; border-top: 2px solid var(--rule); }
+.sec-head { display: grid; grid-template-columns: 220px 1fr; gap: 28px; margin-bottom: 36px; align-items: baseline; }
+.sec-num { font: 500 20px/1 var(--font-display); letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+h2 { font: 800 clamp(40px, 5vw, 68px)/.95 var(--font-display); text-transform: uppercase; margin: 0 0 12px; }
+.sec-head p { margin: 0; max-width: 62ch; color: var(--muted); font-size: 19px; }
+
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.step { border: 2px solid var(--rule); background: var(--raise); transition: border-color var(--t-med), transform var(--t-med) var(--ease); }
+.step:hover { border-color: #3a3f3b; transform: translateY(-2px); }
+.step img { border-bottom: 2px solid var(--rule); }
+.step .txt { padding: 18px 20px 22px; }
+.step h3 { font: 700 30px/1 var(--font-display); text-transform: uppercase; margin: 0 0 10px; display: flex; gap: 12px; align-items: baseline; }
+.step h3 span { font: 400 16px/1 var(--font-data); color: var(--muted); }
+.step p { margin: 0; font-size: 17px; }
+
+/* field map anatomy: numbered marks on the real result screen */
+.anatomy { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.plate { position: relative; border: 2px solid var(--rule); }
+.pin { position: absolute; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  font: 700 19px/1 var(--font-display); background: var(--bg); color: var(--ink); border: 2px solid var(--ink); transition: transform var(--t-fast) var(--ease), background var(--t-fast), color var(--t-fast); }
+.pin.hot { transform: translate(-50%, -50%) scale(1.35); background: var(--ink); color: var(--bg); }
+.keys { list-style: none; margin: 0; padding: 0; counter-reset: k; }
+.keys li { border-bottom: 1px solid var(--rule); }
+.keys button { width: 100%; text-align: left; display: grid; grid-template-columns: 40px 1fr; gap: 12px; padding: 12px 6px; background: none; border: 0; color: var(--ink); font: 400 17px/1.45 var(--font-body); cursor: pointer; transition: background var(--t-fast); }
+.keys button:hover, .keys button:focus-visible { background: var(--raise); }
+.keys button:active { background: #1c201d; }
+.keys .n { font: 700 20px/1.2 var(--font-display); color: var(--muted); }
+.keys b { font-weight: 700; }
+.note { margin-top: 18px; font-size: 16px; color: var(--muted); }
+
+/* booth setup */
+.setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+.need { border: 2px solid var(--rule); padding: 22px 24px; }
+.need h3, .ops h3 { font: 700 28px/1 var(--font-display); text-transform: uppercase; margin: 0 0 14px; }
+.need ul { margin: 0; padding-left: 20px; }
+.need li { margin: 6px 0; }
+ol.do { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+ol.do > li { counter-increment: s; position: relative; padding: 0 0 22px 54px; }
+ol.do > li::before { content: counter(s, decimal-leading-zero); position: absolute; left: 0; top: 2px; font: 700 26px/1 var(--font-display); color: var(--muted); }
+ol.do strong { display: block; font-size: 19px; margin-bottom: 4px; }
+.os { display: grid; gap: 8px; margin-top: 8px; }
+.os div { font-size: 16px; }
+.os b { font-family: var(--font-display); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin-right: 6px; }
+code, .cmd { font-family: var(--font-data); font-size: 15px; }
+p code, li code, div > code { background: var(--raise); border: 1px solid var(--rule); padding: 1px 6px; overflow-wrap: anywhere; }
+.cmd { position: relative; display: block; background: var(--raise); border: 1px solid var(--rule); padding: 14px 104px 14px 16px; white-space: pre; overflow-x: auto; line-height: 1.7; margin: 10px 0 0; }
+.copy { position: absolute; top: 8px; right: 8px; padding: 8px 12px; font: 600 16px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; background: var(--bg); color: var(--muted); border: 1px solid var(--rule); cursor: pointer; transition: color var(--t-fast), border-color var(--t-fast), transform var(--t-fast); }
+.copy:hover { color: var(--ink); border-color: var(--ink); }
+.copy:active { transform: translateY(2px); border-color: var(--after); }
+.copy.done { color: var(--ink); border-color: var(--ink); }
+.ops { margin-top: 26px; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font: 600 17px/1.2 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td:first-child { font-family: var(--font-data); white-space: nowrap; }
+tr { transition: background var(--t-fast); }
+tbody tr:hover { background: var(--raise); }
+.diagram { border: 2px solid var(--rule); padding: 18px; background: var(--raise); }
+.diagram svg { width: 100%; height: auto; display: block; }
+.diagram p { margin: 10px 0 0; font-size: 15px; color: var(--muted); }
+
+/* second screen states */
+.states { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.state { margin: 0; border: 2px solid var(--rule); transition: border-color var(--t-med), transform var(--t-med) var(--ease); }
+.state:hover { border-color: #3a3f3b; transform: translateY(-2px); }
+.state figcaption { padding: 14px 16px 18px; font-size: 16px; }
+.state figcaption b { display: block; font: 700 24px/1.1 var(--font-display); text-transform: uppercase; margin-bottom: 6px; }
+
+/* proof */
+.proof { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 2px solid var(--rule); border-left: 2px solid var(--rule); }
+.fact { display: block; padding: 22px 22px 24px; border-right: 2px solid var(--rule); border-bottom: 2px solid var(--rule); text-decoration: none; transition: background var(--t-fast); }
+.fact:hover { background: var(--raise); }
+.fact:active { background: #1c201d; }
+.fact .v { font: 400 46px/1.05 var(--font-data); letter-spacing: -.02em; display: block; margin-bottom: 8px; }
+.fact .l { font-size: 16px; display: block; }
+.fact .src { display: block; margin-top: 10px; font: 400 13px/1.3 var(--font-data); color: var(--muted); transition: color var(--t-fast); }
+.fact:hover .src { color: var(--ink); }
+.fail { margin-top: 26px; border-left: 4px solid var(--alert); padding: 6px 0 6px 18px; }
+.fail p { margin: 0 0 8px; font-size: 17px; }
+.fail b { color: var(--alert); font-family: var(--font-display); letter-spacing: .06em; text-transform: uppercase; font-size: 19px; }
+
+footer { border-top: 2px solid var(--rule); padding: 36px 0 48px; color: var(--muted); font-size: 15px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; }
+
+@media (max-width: 900px) {
+  .booth, .steps, .anatomy, .setup, .states, .proof { grid-template-columns: 1fr; }
+  .sec-head { grid-template-columns: 1fr; gap: 8px; }
+  .strip nav { display: none; }
+  .hero { padding-top: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .flare { display: none; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="strip">
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="GLANCE, back to top">GLANCE<span class="dot" aria-hidden="true"></span></a>
+    <span class="tag">Booth kit</span>
+    <nav aria-label="Sections">
+      <a href="#how">How it plays</a>
+      <a href="#setup">Set up a booth</a>
+      <a href="#board">Second screen</a>
+      <a href="#proof">Proof</a>
+      <a href="#source">Build</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+<div class="hero" id="top">
+  <div class="wrap">
+    <p class="eyebrow">Peripheral awareness test · 60 seconds · offline · made for the Cloud9 x JetBrains hackathon</p>
+    <h1>Which corner do you notice <span class="q">least?</span></h1>
+    <p class="lede">GLANCE is a 60-second booth game. Keep your cursor in a drifting ring, click when amber flashes at the edge of the screen, and get a printout of every spot you noticed and every spot you missed. A second monitor shows the room's leaderboard live, with no network at all.</p>
+    <div class="cta">
+      <a class="btn btn-solid" id="dl" href="https://github.com/edycutjong/glance/releases/latest">Download the release</a>
+      <a class="btn" href="#setup">Set up a booth</a>
+      <a class="btn btn-quiet" href="https://github.com/edycutjong/glance">Source on GitHub</a>
+    </div>
+    <p class="fine">Unsigned builds for macOS, Windows and Linux. The Windows and Linux builds have never been run on real hardware, and no outside player has tried it yet: the details are in <a class="link-quiet" href="#proof">Proof</a>.</p>
+
+    <div class="booth" aria-label="The two screens of a booth, from one real bot run">
+      <figure class="screen">
+        <div class="bezel"><img src="shots/fieldmap-named.webp" width="1600" height="900" fetchpriority="high" alt="The play screen after a run: the Field Map printout. Amber spots were noticed, each with its briefest flare in milliseconds; grey rings were missed; a red bracket marks the lower right as the least-noticed corner, and the corner counts sit in a box on the right."></div>
+        <figcaption><span><b>Play screen</b> · the Field Map</span><span>arm's length</span></figcaption>
+      </figure>
+      <figure class="screen">
+        <div class="bezel"><img src="shots/board-justin-named.webp" width="1600" height="900" fetchpriority="high" alt="The second screen at the same moment: today's top 10 on the left, and on the right the run that just ended, its map complete with the red bracket on the lower right and the counted sentence under it."></div>
+        <figcaption><span><b>Second screen</b> · faces the queue</span><span>no network</span></figcaption>
+      </figure>
+    </div>
+    <p class="botnote">Real frames from the game, one session of the bot built to miss the lower right (seed 20261227). No person played it.</p>
+    <p class="toy" id="toy" aria-live="polite"></p>
+  </div>
+</div>
+
+<section id="how">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">01 · How it plays</span><div><h2>One input, one minute</h2><p>No tutorial and no keyboard: the whole game is the mouse. A run ends on a printout a stranger can read from the queue.</p></div></div>
+    <div class="steps">
+      <article class="step"><img src="shots/play.webp" width="1600" height="900" loading="lazy" alt="The play screen mid-run: a white ring in the middle, the cursor inside it, and one amber flare blinking out at the edge."><div class="txt"><h3><span>01</span>Hold the ring</h3><p>Keep your cursor inside the ring. It drifts, and you follow it, so your eyes stay in the middle.</p></div></article>
+      <article class="step"><img src="shots/attract.webp" width="1600" height="900" loading="lazy" alt="The attract screen: GLANCE, the one instruction sentence, a demonstration ring and one amber flare, and CLICK TO START."><div class="txt"><h3><span>02</span>Click the flash</h3><p>Amber flashes somewhere at the edge or in the minimap: click when you see it. A click when nothing flashed costs 40 points; clicks in the first 6 seconds are free.</p></div></article>
+      <article class="step"><img src="shots/fieldmap-even.webp" width="1600" height="900" loading="lazy" alt="A Field Map that names no corner: EVEN FIELD, with the counted sentence under the map."><div class="txt"><h3><span>03</span>Read the map</h3><p>Sixty seconds later the Field Map prints: which spots you noticed, how brief a flare you still caught there, and which corner you noticed least, or that the field was even.</p></div></article>
+    </div>
+  </div>
+</section>
+
+<section id="trains">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">02 · What it trains</span><div><h2>Noticing where you are not looking</h2><p>Most aim games train where you look. GLANCE measures what you still notice while you look somewhere else: 24 test spots on three rings around the screen plus 4 in the minimap, and 36 scored flares in 60 seconds.</p></div></div>
+    <div class="anatomy">
+      <div class="plate" id="plate">
+        <img src="shots/fieldmap-named.webp" width="1600" height="900" loading="lazy" alt="The Field Map with numbered marks; the numbers are explained in the list beside it.">
+        <span class="pin" data-k="1" style="left:25.4%;top:19.6%">1</span>
+        <span class="pin" data-k="2" style="left:6.2%;top:59.2%">2</span>
+        <span class="pin" data-k="3" style="left:6.2%;top:38.2%">3</span>
+        <span class="pin" data-k="4" style="left:31%;top:23.5%">4</span>
+        <span class="pin" data-k="5" style="left:68%;top:58.5%">5</span>
+        <span class="pin" data-k="6" style="left:96%;top:45.8%">6</span>
+        <span class="pin" data-k="7" style="left:77%;top:72%">7</span>
+      </div>
+      <div>
+        <ol class="keys" id="keys">
+          <li><button type="button" data-k="1"><span class="n">1</span><span><b>The verdict.</b> A corner is named only when its count clears a statistical bar (p &lt; 0.01); otherwise the map says the field was even, or that too few flares were noticed to compare.</span></button></li>
+          <li><button type="button" data-k="2"><span class="n">2</span><span><b>A noticed spot</b> turns amber, with the briefest flare you caught there, in milliseconds.</span></button></li>
+          <li><button type="button" data-k="3"><span class="n">3</span><span><b>A missed spot</b> stays a grey ring with a dash.</span></button></li>
+          <li><button type="button" data-k="4"><span class="n">4</span><span><b>Each ring's count:</b> flares caught out of flares shown on that ring.</span></button></li>
+          <li><button type="button" data-k="5"><span class="n">5</span><span><b>The minimap box:</b> four more spots, inside a minimap, like the one a player has to keep checking.</span></button></li>
+          <li><button type="button" data-k="6"><span class="n">6</span><span><b>Reliability:</b> false alarms and time out of the ring. Too many and the score is withheld (a stamp replaces it).</span></button></li>
+          <li><button type="button" data-k="7"><span class="n">7</span><span><b>Corners:</b> the four counts behind the verdict, each in its own corner, the named one in red ink.</span></button></li>
+        </ol>
+        <p class="note">A game, not a medical test. It borrows the look of a visual-field printout, not the claim.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="setup">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">03 · Set up a booth</span><div><h2>Two screens, no network</h2><p>Everything a booth needs is in the release: the game and its leaderboard. Scores stay on the booth machine, the game opens no network connection, and there are no accounts.</p></div></div>
+    <div class="setup">
+      <div>
+        <ol class="do">
+          <li><strong>Download and unzip</strong>Get the build for your computer from the <a class="link-quiet" href="https://github.com/edycutjong/glance/releases/latest">latest release</a>.</li>
+          <li><strong>Open an unsigned build once</strong>The builds are not signed or notarised, so your computer will warn.
+            <div class="os">
+              <div><b>macOS</b> run <code>xattr -dr com.apple.quarantine GLANCE.app</code>, or open it once and use System Settings → Privacy &amp; Security → Open Anyway.</div>
+              <div><b>Windows</b> SmartScreen: More info → Run anyway. Keep <code>GLANCE.exe</code>, <code>GLANCE.pck</code> and the data folder together.</div>
+              <div><b>Linux</b> <code>chmod +x GLANCE.x86_64</code>; keep the <code>.pck</code> and data folder beside it; needs libicu.</div>
+            </div>
+          </li>
+          <li><strong>Plug in the second monitor, then start GLANCE</strong>A release build starts as the fullscreen booth kiosk and opens the board on the second monitor by itself (<code>--second-screen N</code> picks one). For a first look, add <code>--windowed</code>. The fullscreen path has not been run on a real display yet.</li>
+          <li><strong>One monitor works too</strong>After the day's first run the leaderboard shows on the same screen between runs; F2 hides or shows it.</li>
+          <li><strong>Keep the screens awake</strong>GLANCE does not stop display sleep or screensavers: turn them off on the booth machine.</li>
+        </ol>
+      </div>
+      <div>
+        <div class="diagram">
+          <svg viewBox="0 0 560 300" role="img" aria-labelledby="dgt">
+            <title id="dgt">Booth layout seen from above: the player sits at arm's length from the play screen; the second screen faces the queue.</title>
+            <rect x="150" y="120" width="260" height="70" fill="none" stroke="#262A27" stroke-width="2"/>
+            <text x="280" y="160" fill="#8E9087" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="16" letter-spacing="1.5" text-anchor="middle">TABLE</text>
+            <rect x="178" y="112" width="96" height="10" fill="#ECE7D6"/>
+            <text x="226" y="100" fill="#ECE7D6" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="18" letter-spacing="1.5" text-anchor="middle">PLAY SCREEN</text>
+            <g transform="rotate(-20 345 150)"><rect x="296" y="196" width="98" height="10" fill="#ECE7D6"/></g>
+            <text x="404" y="250" fill="#ECE7D6" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="18" letter-spacing="1.5">SECOND SCREEN</text>
+            <circle cx="226" cy="70" r="16" fill="none" stroke="#FFB020" stroke-width="2"/>
+            <text x="226" y="40" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="15" text-anchor="middle">player, at arm's length</text>
+            <g fill="none" stroke="#666A66" stroke-width="2"><circle cx="470" cy="60" r="11"/><circle cx="505" cy="78" r="11"/><circle cx="440" cy="40" r="11"/><circle cx="520" cy="112" r="11"/></g>
+            <text x="476" y="20" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="15" text-anchor="middle">the queue</text>
+            <line x1="392" y1="228" x2="478" y2="122" stroke="#666A66" stroke-width="1.5" stroke-dasharray="4 5"/>
+            <text x="300" y="290" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="15" text-anchor="middle">board text is sized to read from about 3 m (a design target, not yet tried at a booth)</text>
+          </svg>
+          <p>The second screen faces the people waiting. The play window keeps the cursor inside it during a run, so a fast reach for an edge cannot slide onto the board.</p>
+        </div>
+        <div class="ops">
+          <h3>Operator keys</h3>
+          <table>
+            <thead><tr><th>Key</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr><td>F1</td><td>help, build id and the last log lines</td></tr>
+              <tr><td>F2</td><td>board on or off on the play screen</td></tr>
+              <tr><td>F3 twice</td><td>archive today (nothing is deleted; it moves to <code>archive/</code>)</td></tr>
+              <tr><td>F4</td><td>today's CSV to the Desktop</td></tr>
+              <tr><td>F5 · F6</td><td>mute · reduced motion</td></tr>
+              <tr><td>Ctrl+Shift+1..6</td><td>the same as F1..F6 (a Mac sends the F-row to the system)</td></tr>
+              <tr><td>Ctrl+Shift+Q</td><td>quit (exit code 0, so the watchdog stops too)</td></tr>
+            </tbody>
+          </table>
+          <p class="note">Scores live in the Godot user folder (macOS <code>~/Library/Application Support/Godot/app_userdata/GLANCE/glance/</code>) or in <code>--data-dir</code>. The Linux and Windows locations are Godot's standard ones and were not checked on those systems.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="board">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">04 · The second screen</span><div><h2>The queue watches the map fill in</h2><p>The board paints each run's catches exactly 10 seconds behind the run, so it can never help the player. When a run's map completes it holds for 8 seconds with its sentence, and the next run waits its turn.</p></div></div>
+    <div class="states">
+      <figure class="state"><img src="shots/board-wait.webp" width="1600" height="900" loading="lazy" alt="Second screen during the first seconds of a run: NOW PLAYING with the callsign, the empty chart, and LIVE MAP IN 6 S."><figcaption><b>Now playing</b>The empty chart and a countdown to the paint.</figcaption></figure>
+      <figure class="state"><img src="shots/board-live.webp" width="1600" height="900" loading="lazy" alt="Second screen mid-run: LIVE, 10 S BEHIND THE RUN, the map with the caught spots in amber, and a progress bar."><figcaption><b>Live</b>Each catch lands in amber, 10 seconds late.</figcaption></figure>
+      <figure class="state"><img src="shots/board-justin.webp" width="1600" height="900" loading="lazy" alt="Second screen after the run: JUST IN with the callsign, rank and score, and the completed map with its counted sentence."><figcaption><b>Just in</b>The complete map, the score and the sentence.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="proof">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">05 · Proof</span><div><h2>Built to be left running</h2><p>Every number below opens the file that holds its output. Bots played every session: the soak is a stress model, not a claim about people.</p></div></div>
+    <div class="proof">
+      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/tests-p1f.txt"><span class="v">238</span><span class="l">unit and property tests pass, warnings as errors</span><span class="src">bench/tests-p1f.txt</span></a>
+      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/soak-summary.md"><span class="v">961/961</span><span class="l">recorded runs of 1,000 headless bot sessions on the real Godot scene score exactly what the engine-free core scores</span><span class="src">bench/soak-summary.md · H2</span></a>
+      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/soak-summary.md"><span class="v">4.01 h</span><span class="l">204 sessions in real time, windowed, both windows</span><span class="src">bench/soak-summary.md · H3</span></a>
+      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/offline-proof.txt"><span class="v">0 of 146</span><span class="l"><code>lsof</code> samples during a two-window run had a non-loopback socket</span><span class="src">bench/offline-proof.txt</span></a>
+      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/crash-injection.txt"><span class="v">50/50</span><span class="l"><code>kill -9</code> trials at 7 named write stages recovered (process kills, not a power cut)</span><span class="src">bench/crash-injection.txt</span></a>
+      <a class="fact" href="https://github.com/edycutjong/glance/blob/main/bench/persistence-p1f.txt"><span class="v">0 missing</span><span class="l">of 259 runs reported saved across 12 random <code>kill -9</code>s</span><span class="src">bench/persistence-p1f.txt</span></a>
+    </div>
+    <div class="fail">
+      <p><b>What failed or is untested</b></p>
+      <p>Frame work failed under load: p95 13.97 ms against a 12 ms limit (p99 16.10 ms passes), measured while the Mac ran other jobs. The soak ran before later fixes and was not re-run on the final code.</p>
+      <p>The Windows build was never run; Linux ran headless in an emulated container; the macOS app ran only on the machine that built it. No outside playtest yet. Full list: the README's <a class="link-quiet" href="https://github.com/edycutjong/glance#honest-limits-8">Honest limits</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="source">
+  <div class="wrap">
+    <div class="sec-head"><span class="sec-num">06 · Build from source</span><div><h2>C# and Godot</h2><p>.NET SDK 10 (pinned in <code>global.json</code>) and the Godot 4.8 .NET edition.</p></div></div>
+    <div class="cmd" id="cmd-build"><button class="copy" type="button" data-copy="cmd-build">Copy</button>dotnet build glance.sln -warnaserror
+dotnet test glance.sln
+godot --path src/Glance.Game
+scripts/booth-run.sh --second-screen 1</div>
+    <p class="note">The last line is the booth setup from source: fullscreen play, the board fullscreen on screen 1, and a relaunch if the game exits. How the JetBrains tools were used, and what they did not do, is in the README's <a class="link-quiet" href="https://github.com/edycutjong/glance#-jetbrains-tools">JetBrains Tools</a> section.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>made for the Cloud9 x JetBrains hackathon · MIT licence · A game, not a medical test.</span>
+    <span><a class="link-quiet" href="https://github.com/edycutjong/glance">github.com/edycutjong/glance</a> · <a class="link-quiet" href="#top">Back to top</a></span>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // the download button names the visitor's system (every build is on the same release page)
+  const dl = document.getElementById('dl');
+  const ua = navigator.userAgent;
+  const os = /Mac/.test(ua) ? 'macOS' : /Win/.test(ua) ? 'Windows' : /Linux|X11/.test(ua) ? 'Linux' : '';
+  if (os) dl.textContent = 'Download for ' + os;
+
+  // copy buttons
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+    const box = document.getElementById(b.dataset.copy);
+    const text = [...box.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select it'; }
+    b.classList.add('done');
+    setTimeout(() => { b.textContent = 'Copy'; b.classList.remove('done'); }, 1600);
+  }));
+
+  // field map anatomy: a list item lights its mark
+  const pins = [...document.querySelectorAll('.pin')];
+  const light = k => pins.forEach(p => p.classList.toggle('hot', p.dataset.k === k));
+  document.querySelectorAll('#keys button').forEach(b => {
+    b.addEventListener('mouseenter', () => light(b.dataset.k));
+    b.addEventListener('focus', () => light(b.dataset.k));
+    b.addEventListener('click', () => light(b.dataset.k));
+    b.addEventListener('mouseleave', () => light(null));
+    b.addEventListener('blur', () => light(null));
+  });
+
+  // three flares at the edge of the hero, once, while it is in view (none with reduced motion)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const hero = document.getElementById('top');
+  const toy = document.getElementById('toy');
+  let shown = 0, caught = 0, timer = null, running = false;
+  const edgePoint = () => {
+    const w = hero.clientWidth, h = hero.clientHeight, m = 26;
+    const side = Math.floor(Math.random() * 4);
+    const along = 0.12 + Math.random() * 0.76;
+    return side === 0 ? [m, h * along] : side === 1 ? [w - m, h * along] : side === 2 ? [w * along, m + 70] : [w * along, h - m];
+  };
+  const blink = () => {
+    const [x, y] = edgePoint();
+    const f = document.createElement('button');
+    f.className = 'flare'; f.type = 'button'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
+    f.style.left = x + 'px'; f.style.top = y + 'px';
+    let live = true;
+    f.addEventListener('pointerdown', () => { if (!live) return; live = false; caught++; f.classList.add('caught'); });
+    hero.appendChild(f);
+    requestAnimationFrame(() => f.classList.add('on'));
+    setTimeout(() => { live = false; }, 900);
+    setTimeout(() => f.remove(), 1400);
+    shown++;
+    if (shown < 3) { timer = setTimeout(blink, 2600 + Math.random() * 2600); }
+    else { setTimeout(report, 1500); }
+  };
+  const report = () => {
+    running = false;
+    toy.innerHTML = 'Three flares blinked at the edge of this page while you read. You caught <b>' + caught + ' of 3</b>. A run shows you 36 in 60 seconds. <button type="button" id="again">Again</button>';
+    document.getElementById('again').addEventListener('click', start);
+  };
+  const start = () => { shown = 0; caught = 0; running = true; toy.textContent = ''; timer = setTimeout(blink, 2200); };
+  let started = false;
+  new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting && e.intersectionRatio > 0.5 && !started) { started = true; start(); }
+    if (!e.isIntersecting && running) { clearTimeout(timer); running = false; toy.textContent = ''; started = false; }
+  }), { threshold: [0, 0.5] }).observe(hero);
+})();
+</script>
+</body>
+</html>

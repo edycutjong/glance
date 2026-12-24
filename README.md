@@ -120,6 +120,8 @@ Verdicts: reset time, RSS, integrity, determinism, ranked integrity and error co
 8. M6 under load and M12 from frames (above). The soak drives the game through its session API, so OS mouse input and display sleep are untested by it.
 
 ## 🚀 Getting Started
+**Booth kit:** the one-page setup guide for a two-screen booth (downloads, setup, operator keys, what it trains) is [edycutjong.github.io/glance](https://edycutjong.github.io/glance/), built from [`docs/index.html`](docs/index.html).
+
 1. **Get it running:** build from source ([below](#prerequisites-and-build)); the macOS / Windows / Linux exports come with the GitHub release when it is published (unsigned, see [Running an unsigned build](#running-an-unsigned-build)). The Windows build has never been run on real hardware: please tell us what you see.
 2. **Start:** double-click `GLANCE.app` / `GLANCE.exe` (or `godot --path src/Glance.Game`). An export starts as the fullscreen booth kiosk (that fullscreen path has not been run on a real display, see [Honest limits](#honest-limits-8)); for a first look pass `--windowed` (the fullscreen path is the default for an export). `godot --path src/Glance.Game` opens windowed. Both show the attract screen. Click once to start; the whole game is the mouse.
 3. **One monitor:** after the day's first run the leaderboard shows on the same screen between runs by itself (**F2** hides or shows it; **Ctrl+Shift+2** on a Mac); with two monitors it opens on the second by itself (or add `--second-screen N`).
@@ -140,7 +142,7 @@ Open `src/Glance.Game/project.godot` in the Godot .NET editor.
 
 ### Flags
 `--booth` fullscreen kiosk · `--windowed` · `--single` board on the play screen (F2 toggles) · `--second-screen N` board on screen N (a missing screen falls back to single-screen and says so) · `--data-dir DIR` where scores live.
-Developer: `--bot <profile> --demo-seed N --sessions N` plays seeded bot sessions through the real scene.
+Developer: `--bot <profile> --demo-seed N --sessions N` plays seeded bot sessions through the real scene; `--selftest-ui DIR` clicks through every control with injected mouse events and saves a frame per state (`scripts/verify_ui_feedback.sh`).
 
 ### Operator keys
 Each is also on **Ctrl+Shift+1..6**, because a Mac keyboard sends the F-row to the system.
