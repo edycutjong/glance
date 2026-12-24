@@ -35,6 +35,7 @@ INK = (0xEC, 0xE7, 0xD6)
 MUTED = (0x8E, 0x90, 0x87)
 RULE = (0x26, 0x2A, 0x27)
 AMBER = (0xFF, 0xB0, 0x20)
+ALERT = (0xE5, 0x48, 0x4D)                        # --alert: the game's red ink for the least-noticed corner
 
 # stage: the footage never sits under a caption; captions live in the band below it, inside a ~10% safe margin
 FULL = (173, 20, 1574, 885)                       # play screen, 0.82 scale
@@ -44,9 +45,10 @@ OFF_RIGHT = (1990, 170, 1073, 604)
 OFF_LEFT = (-760, 170, 691, 389)
 BOARD_FULL = FULL
 BAND_Y = 958                                      # caption middle line
-FOOT_Y = 1040                                     # fine-print baseline
+FOOT_Y = 1046                                     # fine-print baseline
 RING_ATTRACT = (970, 700)                         # the attract screen's ring centre (measured on the frames)
-FOOTER = "bot run · built to miss the lower right · seed {seed} · real frames at real speed, cut together"
+TAG = "BOT RUN"
+FOOTER = "built to miss the lower right · seed {seed} · real frames at real speed, cut together"
 FINE_INK = tuple(round(i * 0.8 + g * 0.2) for i, g in zip((0xEC, 0xE7, 0xD6), (0x0E, 0x10, 0x0F)))  # --ink at 80%
 
 
@@ -84,44 +86,47 @@ def cuts(marks: dict) -> dict:
     gif = {
         "length": 12.0,
         "takes": [
-            # T1 play, opening on a flare; the second screen slides in beside it at the same instant (its live map,
-            # 10 s behind, already holds the run's first catches)
-            dict(name="play", t0=0.0, t1=6.9, play0=busy, board0=None,
-                 layout=[(0, FULL, OFF_RIGHT), (3.2, FULL, OFF_RIGHT), (3.7, SPLIT_PLAY, SPLIT_BOARD)],
-                 fade_in=0.0, fade_out=0.3),
-            # T2 result: the run has landed on the board; the Field Map takes the stage and names the corner
-            dict(name="result", t0=6.6, t1=10.9, play0=land + f(1.0), board0=None,
-                 layout=[(0, SPLIT_PLAY, SPLIT_BOARD), (0.8, SPLIT_PLAY, SPLIT_BOARD), (1.3, FULL, OFF_RIGHT)],
-                 fade_in=0.3, fade_out=0.3),
-            # T3 the reset: attract for the next player, then a dive into its ring that becomes T1's first frame
-            dict(name="attract", t0=10.75, t1=12.0, play0=back + f(2.0), board0=None,
-                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.3, fade_out=0.0, push_out=0.45),
+            # T0 the poster: the settled Field Map, lower right named in red (the loop also ends here)
+            dict(name="poster", t0=0.0, t1=1.5, play0=land + f(4.4), board0=None,
+                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.0, fade_out=0.25),
+            # T1 how it got there: real-time play opening on a flare; the second screen slides in at the same instant
+            dict(name="play", t0=1.42, t1=7.5, play0=busy, board0=None,
+                 layout=[(0, FULL, OFF_RIGHT), (2.9, FULL, OFF_RIGHT), (3.4, SPLIT_PLAY, SPLIT_BOARD)],
+                 fade_in=0.2, fade_out=0.3),
+            # T2 the run ends: it has landed on the board; the map takes the stage, blooms and names the corner
+            dict(name="result", t0=7.2, t1=12.0, play0=land + f(1.0), board0=None,
+                 layout=[(0, SPLIT_PLAY, SPLIT_BOARD), (0.6, SPLIT_PLAY, SPLIT_BOARD), (1.1, FULL, OFF_RIGHT)],
+                 fade_in=0.3, fade_out=0.0),
         ],
-        "loop_into": "play",
+        "loop_into": "poster",
         "captions": [
-            dict(t0=0.15, t1=1.6, words=["STAY", "IN", "THE", "RING."]),
-            dict(t0=1.7, t1=3.3, words=["CLICK", "WHEN", "AMBER*", "FLASHES."]),
-            dict(t0=3.85, t1=6.5, words=["SECOND", "SCREEN,", "10", "SECONDS", "BEHIND."]),
-            dict(t0=7.9, t1=9.6, words=["WHICH", "CORNER", "DID", "YOU", "NOTICE", "LEAST?"]),
+            dict(t0=0.0, t1=1.3, words=["WHICH", "CORNER", "DO", "YOU", "NOTICE", "LEAST?"], static=True),
+            dict(t0=1.6, t1=2.9, words=["STAY", "IN", "THE", "RING."]),
+            dict(t0=3.0, t1=4.4, words=["CLICK", "WHEN", "AMBER*", "FLASHES."]),
+            dict(t0=4.9, t1=7.2, words=["SECOND", "SCREEN,", "10", "SECONDS", "BEHIND."]),
+            dict(t0=8.4, t1=10.2, words=["WHICH", "CORNER", "DID", "IT", "NOTICE", "LEAST?"]),
+            dict(t0=10.4, t1=11.8, words=["THIS", "BOT", "RUN:", "LOWER^", "RIGHT.^"]),
         ],
-        "labels": [dict(t0=3.75, t1=6.55)],
+        "labels": [dict(t0=4.85, t1=7.25)],
     }
     x = {
-        "length": 17.5,
+        "length": 17.0,
         "takes": [
-            # cold open: the finished Field Map, lower right named in red, score counted up (frame 0 = the poster, so no
-            # number on it is mid-animation); a slow push toward the red corner is the only motion
+            # cold open: the finished Field Map, lower right named in red, score counted up (frame 0 = the poster, so
+            # no number on it is mid-animation); held still, uncropped
             dict(name="cold", t0=0.0, t1=3.0, play0=land + f(4.3), board0=None,
-                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.0, fade_out=0.25, push_to=(1018, 697, 1.08)),
-            # how it got there: real-time play opening on a flare, then the second screen slides in, same instant
+                 layout=[(0, FULL, OFF_RIGHT)], fade_in=0.0, fade_out=0.25),
+            # real-time play opening on a flare; the second screen slides in at the same instant, then grows to the
+            # stage (the same screen carries across the cut to the board take)
             dict(name="play", t0=2.85, t1=11.0, play0=busy, board0=None,
-                 layout=[(0, FULL, OFF_RIGHT), (4.0, FULL, OFF_RIGHT), (4.5, SPLIT_PLAY, SPLIT_BOARD)],
-                 fade_in=0.25, fade_out=0.25),
-            # the run saved: the second screen holds it as JUST IN, ranked, offline
-            dict(name="board", t0=10.85, t1=14.6, play0=hold + f(0.4), board0=None,
-                 layout=[(0, OFF_LEFT, BOARD_FULL)], fade_in=0.25, fade_out=0.25),
-            # and resets for the next player
-            dict(name="attract", t0=14.45, t1=17.5, play0=back + f(1.0), board0=None,
+                 layout=[(0, FULL, OFF_RIGHT), (4.0, FULL, OFF_RIGHT), (4.5, SPLIT_PLAY, SPLIT_BOARD),
+                         (7.5, SPLIT_PLAY, SPLIT_BOARD), (8.0, OFF_LEFT, BOARD_FULL)],
+                 fade_in=0.25, fade_out=0.15),
+            # the saved run on the second screen after its JUST IN card settled: ranked row, finished map, finding
+            dict(name="board", t0=10.85, t1=14.3, play0=hold + f(7.6), board0=None,
+                 layout=[(0, OFF_LEFT, BOARD_FULL)], fade_in=0.2, fade_out=0.25),
+            # and the play screen back in attract for the next player
+            dict(name="attract", t0=14.15, t1=17.0, play0=back + f(6.0), board0=None,
                  layout=[(0, FULL, OFF_RIGHT)], fade_in=0.25, fade_out=0.0),
         ],
         "loop_into": None,
@@ -129,12 +134,12 @@ def cuts(marks: dict) -> dict:
             dict(t0=0.0, t1=2.75, words=["WHICH", "CORNER", "DO", "YOU", "NOTICE", "LEAST?"], static=True),
             dict(t0=3.15, t1=4.85, words=["STAY", "IN", "THE", "RING."]),
             dict(t0=4.95, t1=6.95, words=["CLICK", "WHEN", "AMBER*", "FLASHES."]),
-            dict(t0=7.5, t1=9.2, words=["SECOND", "SCREEN,", "10", "SECONDS", "BEHIND,"]),
-            dict(t0=9.3, t1=10.8, words=["SO", "IT", "CAN'T", "HELP", "THE", "PLAYER."]),
-            dict(t0=11.2, t1=14.3, words=["SAVED", "AND", "RANKED.", "NO", "NETWORK."]),
-            dict(t0=14.8, t1=17.3, words=["READY", "FOR", "THE", "NEXT", "PLAYER."]),
+            dict(t0=7.5, t1=8.95, words=["SECOND", "SCREEN,", "10", "SECONDS", "BEHIND,"]),
+            dict(t0=9.0, t1=10.3, words=["PAINTED", "LATE", "ON", "PURPOSE."]),
+            dict(t0=11.1, t1=14.0, words=["SAVED", "AND", "RANKED.", "NO", "NETWORK."]),
+            dict(t0=14.5, t1=16.8, words=["READY", "FOR", "THE", "NEXT", "PLAYER."]),
         ],
-        "labels": [dict(t0=7.4, t1=10.75)],
+        "labels": [dict(t0=7.4, t1=10.3)],
     }
     return {"gif": gif, "x": x}
 
@@ -241,7 +246,7 @@ def draw_caption(canvas: Image.Image, cap: dict, t: float):
     disp, _, _ = fonts()
     words = cap["words"]
     space = disp.getlength(" ")
-    clean = [w.rstrip("*") for w in words]
+    clean = [w.rstrip("*^") for w in words]
     widths = [disp.getlength(w) for w in clean]
     total = sum(widths) + space * (len(words) - 1)
     x = (W - total) / 2
@@ -256,7 +261,7 @@ def draw_caption(canvas: Image.Image, cap: dict, t: float):
             continue
         a = smooth(u) * (1 - out_u)
         dy = 16 * (1 - ease_out_back(u))
-        col = AMBER if w.endswith("*") else INK
+        col = AMBER if w.endswith("*") else ALERT if w.endswith("^") else INK
         d.text((x, BAND_Y + dy), clean[i], font=disp, fill=col + (int(255 * a),), anchor="lm")
         x += cw + space
     canvas.alpha_composite(layer) if canvas.mode == "RGBA" else canvas.paste(layer, (0, 0), layer)
@@ -278,7 +283,14 @@ def draw_labels(canvas: Image.Image, lab: dict, t: float):
 def draw_footer(canvas: Image.Image):
     _, _, fine = fonts()
     d = ImageDraw.Draw(canvas)
-    d.text((W / 2, FOOT_Y), FOOTER, font=fine, fill=FINE_INK, anchor="ms")
+    _, mono, _ = fonts()
+    tag = ImageFont.truetype(str(FONTS / "IBMPlexMono-Medium.ttf"), 30)
+    tw, gap = tag.getlength(TAG), 22
+    fw = fine.getlength(FOOTER)
+    x0 = (W - (tw + 24 + gap + fw)) / 2
+    d.rectangle([x0, FOOT_Y - 31, x0 + tw + 24, FOOT_Y + 9], outline=INK, width=2)
+    d.text((x0 + 12, FOOT_Y), TAG, font=tag, fill=INK, anchor="ls")
+    d.text((x0 + tw + 24 + gap, FOOT_Y), FOOTER, font=fine, fill=FINE_INK, anchor="ls")
 
 
 def take_alpha(take: dict, t: float) -> float:
