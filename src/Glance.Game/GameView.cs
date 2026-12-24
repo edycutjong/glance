@@ -991,7 +991,8 @@ public partial class GameView : Node2D, IBoardFeed
         var painterMs = sw.Elapsed.TotalMilliseconds;
         var previous = _session.PreviousInSitting;
         _deltaLine = previous is null ? null : SittingDelta.Line(previous, result);
-        _rankLine = result.Ranked ? "not saved" : "not ranked: score withheld";
+        // short: this line shares a row with the NEW NAME button (the score block below already says the score is withheld)
+        _rankLine = result.Ranked ? "not saved" : "not ranked";
         RecordRun(result);
         var recordMs = sw.Elapsed.TotalMilliseconds - painterMs;
         if (LiveRunOf(_liveCurrent) is { } lr)
