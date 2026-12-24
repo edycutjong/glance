@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GLANCE booth kit: which corner do you notice least?</title>
-<meta name="description" content="Set up GLANCE at a booth: a 60-second game that finds the screen corner you notice least, with a live second-screen leaderboard that needs no network.">
+<meta name="description" content="Set up GLANCE at a booth: a 60-second game that tells you which screen corner you notice least, when one stands out, with a live second-screen board and no network.">
 <meta name="author" content="Edy Cu Tjong">
 <meta name="theme-color" content="#0E100F">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -26,7 +26,7 @@
 <link rel="preload" href="fonts/big-shoulders-display.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/atkinson-hyperlegible-regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* Tokens: design.md §4, the same values the game draws with (Tokens.cs). Amber means "noticed" and nothing else. */
+/* Tokens: the same values the game draws with (Tokens.cs). Amber means "noticed" and nothing else. */
 @font-face { font-family: "Big Shoulders Display"; src: url("fonts/big-shoulders-display.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Atkinson Hyperlegible"; src: url("fonts/atkinson-hyperlegible-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
@@ -60,13 +60,13 @@ a { color: inherit; }
 .btn:hover { background: var(--ink); color: var(--bg); }
 .btn-solid { background: var(--ink); color: var(--bg); }
 .btn-solid:hover { background: #fff; border-color: #fff; box-shadow: 0 6px 24px rgba(236,231,214,.16); }
-.btn-quiet { border-color: var(--rule); color: var(--muted); }
+.btn-quiet { border-color: var(--muted); color: var(--ink); }
 .btn-quiet:hover { border-color: var(--ink); background: transparent; color: var(--ink); }
 /* press: after every variant's hover so it wins; shifts 2 px and flashes amber, like the game's own buttons */
-.btn:active, .btn-solid:active, .btn-quiet:active { transform: translateY(2px); background: var(--after); border-color: var(--after); color: var(--bg); box-shadow: none; }
-.link-quiet { color: var(--muted); text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 4px; transition: color var(--t-fast) var(--ease), text-decoration-color var(--t-fast) var(--ease); }
-.link-quiet:hover { color: var(--ink); text-decoration-color: var(--ink); }
-.link-quiet:active { color: var(--after); }
+.btn:active, .btn-solid:active, .btn-quiet:active { transform: translateY(2px); background: var(--muted); border-color: var(--muted); color: var(--bg); box-shadow: none; }
+.link-quiet { color: var(--ink); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; transition: color var(--t-fast) var(--ease), text-decoration-color var(--t-fast) var(--ease); }
+.link-quiet:hover { color: var(--ink); text-decoration-color: var(--ink); text-decoration-thickness: 2px; background: rgba(236,231,214,.10); }
+.link-quiet:active { color: var(--muted); }
 
 /* ---------- header strip: the printout's header ---------- */
 .strip { position: sticky; top: 0; z-index: 20; background: rgba(14,16,15,.94); backdrop-filter: blur(6px); border-bottom: 2px solid var(--rule); }
@@ -78,13 +78,13 @@ a { color: inherit; }
 .strip nav { margin-left: auto; display: flex; gap: 4px; }
 .strip nav a { font: 500 18px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; text-decoration: none; color: var(--muted); padding: 10px 10px; border-bottom: 2px solid transparent; transition: color var(--t-fast), border-color var(--t-fast); }
 .strip nav a:hover { color: var(--ink); border-bottom-color: var(--ink); }
-.strip nav a:active { color: var(--after); }
+.strip nav a:active { color: var(--muted); }
 
 /* ---------- hero ---------- */
 .hero { position: relative; padding: 40px 0 40px; overflow: hidden; }
 .eyebrow { font: 500 19px/1.3 var(--font-display); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; }
 h1 { font: 800 clamp(56px, 7vw, 104px)/.92 var(--font-display); text-transform: uppercase; letter-spacing: .005em; margin: 0 0 22px; max-width: 20ch; }
-h1 .q { color: var(--muted); }
+h1 .q { color: var(--alert); } /* red ink = the least-noticed corner, as on the printout */
 .lede { font-size: 21px; max-width: 74ch; margin: 0 0 24px; }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .fine { font-size: 15px; color: var(--muted); max-width: 70ch; margin: 0; }
@@ -98,14 +98,29 @@ h1 .q { color: var(--muted); }
 .botnote { margin-top: 14px; font-size: 15px; color: var(--muted); }
 
 /* the page's own flares: three blink at the edge of the hero, once, while it is in view */
-.flare { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border-radius: 50%; border: 0; padding: 0; background: var(--after); opacity: 0; cursor: pointer; z-index: 5; }
-.flare.on { animation: flare 320ms linear forwards; }
-.flare.caught { animation: none; opacity: 1; background: transparent; box-shadow: 0 0 0 2px var(--after); transform: scale(2.2); opacity: 0; transition: transform 380ms var(--ease), opacity 380ms var(--ease); }
-@keyframes flare { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
-.toy { min-height: 1.6em; margin: 14px 0 0; font-size: 16px; color: var(--muted); }
-.toy b { color: var(--ink); font-family: var(--font-data); font-weight: 400; }
-.toy button { font: inherit; color: var(--muted); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; transition: color var(--t-fast); }
-.toy button:hover { color: var(--ink); }
+/* try the edge: four flares, one per corner, answered like the game (one input, no aiming), then a four-spot map */
+.try { margin: 22px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 22px; align-items: center; max-width: 1000px; }
+.try-how { margin: 0; font-size: 16px; color: var(--muted); max-width: 64ch; }
+.try.running .try-how { color: var(--ink); }
+.try-map { grid-column: 1; margin: 4px 0 0; width: 320px; }
+.try-map svg { display: block; width: 100%; height: auto; background: var(--raise); }
+.try-map figcaption { font-size: 14px; color: var(--muted); margin-top: 6px; }
+.try-map .o { fill: none; stroke: var(--before); stroke-width: 2; }
+.try-map .i { fill: var(--before); }
+.try-map text { fill: var(--muted); font: 15px var(--font-data); text-anchor: middle; }
+.try-map .hit .o { fill: var(--after); stroke: var(--after); }
+.try-map .hit .i { display: none; }
+.try-map .hit text { fill: var(--ink); }
+.try-out { grid-column: 2; margin: 0; font-size: 17px; }
+.try-out:empty { display: none; }
+.try-out b { font-family: var(--font-data); font-weight: 400; }
+.try-out button { font: inherit; color: var(--ink); background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 4px; cursor: pointer; transition: text-decoration-color var(--t-fast); }
+.try-out button:hover { text-decoration-color: var(--ink); }
+.try-out button:active { transform: translateY(1px); color: var(--muted); }
+.flare { position: fixed; z-index: 30; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--after); box-shadow: 0 0 18px 4px rgba(255,176,32,.45); opacity: 0; pointer-events: none; transition: opacity 50ms linear; }
+.flare.on { opacity: 1; }
+.flare.caught { background: transparent; box-shadow: 0 0 0 2px var(--after); transform: scale(2.2); opacity: 0; transition: transform 380ms var(--ease), opacity 380ms var(--ease); }
+.m-map { display: none; }
 
 /* ---------- sections ---------- */
 section { padding: 72px 0; border-top: 2px solid var(--rule); }
@@ -125,7 +140,13 @@ h2 { font: 800 clamp(40px, 5vw, 68px)/.95 var(--font-display); text-transform: u
 
 /* field map anatomy: numbered marks on the real result screen */
 .anatomy { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-.plate { position: relative; border: 2px solid var(--rule); }
+.plate { --gut: 52px; position: sticky; top: 84px; border: 2px solid var(--rule); padding: 0 var(--gut); }
+.plate-in { position: relative; }
+.pin.gl { left: calc(var(--gut) / -2); }
+.pin.gr { left: calc(100% + var(--gut) / 2); }
+.pin.gl::after, .pin.gr::after { content: ""; position: absolute; top: 50%; width: calc(var(--gut) / 2 - 3px); border-top: 1px dashed var(--muted); }
+.pin.gl::after { left: 100%; }
+.pin.gr::after { right: 100%; }
 .pin { position: absolute; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
   font: 700 19px/1 var(--font-display); background: var(--bg); color: var(--ink); border: 2px solid var(--ink); transition: transform var(--t-fast) var(--ease), background var(--t-fast), color var(--t-fast); }
 .pin.hot { transform: translate(-50%, -50%) scale(1.35); background: var(--ink); color: var(--bg); }
@@ -155,9 +176,9 @@ code, .cmd { font-family: var(--font-data); font-size: 15px; }
 p code, li code, div > code { background: var(--raise); border: 1px solid var(--rule); padding: 1px 6px; overflow-wrap: anywhere; }
 code.nb { white-space: nowrap; }
 .cmd { position: relative; display: block; background: var(--raise); border: 1px solid var(--rule); padding: 14px 104px 14px 16px; white-space: pre; overflow-x: auto; line-height: 1.7; margin: 10px 0 0; }
-.copy { position: absolute; top: 8px; right: 8px; padding: 8px 12px; font: 600 16px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; background: var(--bg); color: var(--muted); border: 1px solid var(--rule); cursor: pointer; transition: color var(--t-fast), border-color var(--t-fast), transform var(--t-fast); }
+.copy { position: absolute; top: 8px; right: 8px; padding: 8px 12px; min-height: 44px; min-width: 72px; font: 600 16px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; background: var(--bg); color: var(--muted); border: 1px solid var(--rule); cursor: pointer; transition: color var(--t-fast), border-color var(--t-fast), transform var(--t-fast); }
 .copy:hover { color: var(--ink); border-color: var(--ink); }
-.copy:active { transform: translateY(2px); border-color: var(--after); }
+.copy:active { transform: translateY(2px); border-color: var(--muted); background: var(--raise); }
 .copy.done { color: var(--ink); border-color: var(--ink); }
 .ops { margin-top: 26px; }
 table { width: 100%; border-collapse: collapse; font-size: 16px; }
@@ -184,6 +205,7 @@ tbody tr:hover { background: var(--raise); }
 .fact:active { background: #1c201d; }
 .fact .v { font: 400 46px/1.05 var(--font-data); letter-spacing: -.02em; display: block; margin-bottom: 8px; }
 .fact .l { font-size: 16px; display: block; }
+.fact .src::after { content: " \2192"; }
 .fact .src { display: block; margin-top: 10px; font: 400 13px/1.3 var(--font-data); color: var(--muted); transition: color var(--t-fast); }
 .fact:hover .src { color: var(--ink); }
 .fail { margin-top: 26px; border-left: 4px solid var(--alert); padding: 6px 0 6px 18px; }
@@ -195,7 +217,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
 
 @media (max-width: 900px) {
   .booth, .steps, .anatomy, .setup, .states, .proof { grid-template-columns: 1fr; }
-  .cmd { padding: 52px 14px 12px; font-size: 13px; }
+  .cmd { padding: 60px 14px 12px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .try { grid-template-columns: 1fr; }
+  .try-map, .try-out { grid-column: 1; }
+  .try-map { width: 100%; max-width: 320px; }
+  .m-map { display: block; margin: 0 0 22px; }
+  .m-map img { display: block; width: 100%; height: auto; border: 2px solid var(--rule); }
+  .plate { --gut: 32px; position: relative; top: auto; }
   .pin { width: 22px; height: 22px; font-size: 13px; border-width: 1.5px; }
   .pin.hot { transform: translate(-50%, -50%) scale(1.25); }
   .sec-head { grid-template-columns: 1fr; gap: 8px; }
@@ -204,7 +232,6 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-  .flare { display: none; }
 }
 </style>
 </head>
@@ -229,13 +256,31 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
   <div class="wrap">
     <p class="eyebrow">Peripheral awareness test · 60 seconds · offline · made for the Cloud9 x JetBrains hackathon</p>
     <h1>Which corner do you notice <span class="q">least?</span></h1>
-    <p class="lede">GLANCE is a 60-second booth game. Keep your cursor in a drifting ring, click when amber flashes at the edge of the screen, and get a printout of every spot you noticed and every spot you missed. A second monitor shows the room's leaderboard live, with no network at all.</p>
+    <picture class="m-map"><source media="(max-width: 900px)" srcset="shots/map-named-800.webp 800w, shots/map-named.webp 1200w" sizes="calc(100vw - 48px)"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="1200" height="684" alt="The Field Map from the bot run built to miss the lower right: LEAST NOTICED, LOWER RIGHT, 3 of 8 flares caught there, in red ink."></picture>
+    <p class="lede">GLANCE is a 60-second booth game. Keep your cursor in a drifting ring, click when amber flashes at the edge of the screen, and get a printout-style Field Map of every spot you noticed and every spot you missed. A second monitor shows the room's leaderboard live, with no network at all.</p>
     <div class="cta">
       <a class="btn btn-solid" id="dl" href="https://github.com/edycutjong/glance/releases/latest">Download the release</a>
       <a class="btn" href="#setup">Set up a booth</a>
       <a class="btn btn-quiet" href="https://github.com/edycutjong/glance">Source on GitHub</a>
     </div>
-    <p class="fine">Unsigned builds for macOS, Windows and Linux. The Windows and Linux builds have never been run on real hardware, and no outside player has tried it yet: the details are in <a class="link-quiet" href="#proof">Proof</a>.</p>
+    <p class="fine">Unsigned builds for macOS, Windows and Linux (no developer certificate, not notarised). The Windows and Linux builds have never been run on real hardware, and no outside player has tried it yet: the details are in <a class="link-quiet" href="#proof">Proof</a>.</p>
+    <div class="try" id="try">
+      <button type="button" class="btn" id="try-go" aria-describedby="try-how">Try the edge · 4 flares</button>
+      <p class="try-how" id="try-how">Keep your eyes on this line. Four amber flares blink once each, one near each corner of your screen: press any key or click the moment you see one. Four flares, not the test.</p>
+      <figure class="try-map" id="try-map" hidden>
+        <svg viewBox="0 0 320 180" role="img" aria-labelledby="try-map-t"><title id="try-map-t">Your four flares on a small map of the screen</title>
+          <rect x="1" y="1" width="318" height="178" fill="none" stroke="#3A3F3B" stroke-width="2"/>
+          <ellipse cx="160" cy="90" rx="118" ry="60" fill="none" stroke="#2C302D" stroke-width="1.5"/>
+          <circle cx="160" cy="90" r="9" fill="none" stroke="#8E9087" stroke-width="1.5"/>
+          <g class="spot" data-c="ul" transform="translate(44 34)"><circle class="o" r="9"/><circle class="i" r="3"/><text y="27">&#8212;</text></g>
+          <g class="spot" data-c="ur" transform="translate(276 34)"><circle class="o" r="9"/><circle class="i" r="3"/><text y="27">&#8212;</text></g>
+          <g class="spot" data-c="ll" transform="translate(44 128)"><circle class="o" r="9"/><circle class="i" r="3"/><text y="27">&#8212;</text></g>
+          <g class="spot" data-c="lr" transform="translate(276 128)"><circle class="o" r="9"/><circle class="i" r="3"/><text y="27">&#8212;</text></g>
+        </svg>
+        <figcaption>amber = caught, with your reaction in ms · grey ring = missed</figcaption>
+      </figure>
+      <p class="try-out" id="try-out" aria-live="polite"></p>
+    </div>
 
     <div class="booth" aria-label="The two screens of a booth, from one real bot run">
       <figure class="screen">
@@ -248,7 +293,6 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
       </figure>
     </div>
     <p class="botnote">Real frames from the game, one session of the bot built to miss the lower right (seed 20261227). No person played it.</p>
-    <p class="toy" id="toy" aria-live="polite"></p>
   </div>
 </div>
 
@@ -256,36 +300,39 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
   <div class="wrap">
     <div class="sec-head"><span class="sec-num">01 · How it plays</span><div><h2>One input, one minute</h2><p>No tutorial and no keyboard: the whole game is the mouse. A run ends on a printout a stranger can read from the queue.</p></div></div>
     <div class="steps">
-      <article class="step"><img src="shots/play.webp" srcset="shots/play-800.webp 800w, shots/play.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 363px" width="1600" height="900" loading="lazy" alt="The play screen mid-run: a white ring in the middle, the cursor inside it, and one amber flare blinking out at the edge."><div class="txt"><h3><span>01</span>Hold the ring</h3><p>Keep your cursor inside the ring. It drifts, and you follow it, so your eyes stay in the middle.</p></div></article>
-      <article class="step"><img src="shots/attract.webp" srcset="shots/attract-800.webp 800w, shots/attract.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 363px" width="1600" height="900" loading="lazy" alt="The attract screen: GLANCE, the one instruction sentence, a demonstration ring and one amber flare, and CLICK TO START."><div class="txt"><h3><span>02</span>Click the flash</h3><p>Amber flashes somewhere at the edge or in the minimap: click when you see it. A click when nothing flashed costs 40 points; clicks in the first 6 seconds are free.</p></div></article>
+      <article class="step"><img src="shots/step-hold.webp" width="800" height="450" loading="lazy" alt="Mid-run, from the game's UI self-test: the cursor dot inside the white ring, and a small red tick under it for a click with nothing on screen."><div class="txt"><h3><span>01</span>Hold the ring</h3><p>Keep your cursor inside the ring. It drifts and you follow it, which is meant to keep your eyes in the middle. A click with nothing on screen costs 40 points and leaves a red tick; clicks in the first 6 seconds are free.</p></div></article>
+      <article class="step"><img src="shots/step-catch.webp" width="800" height="450" loading="lazy" alt="Mid-run, from the game's UI self-test: the cursor stays in the ring while a flare to its right is caught and answers with an amber pulse ring."><div class="txt"><h3><span>02</span>Click the flash</h3><p>Amber flashes somewhere at the edge or in the minimap. Click the moment you see it, without leaving the ring. A catch answers with a pulse ring.</p></div></article>
       <article class="step"><img src="shots/fieldmap-even.webp" srcset="shots/fieldmap-even-800.webp 800w, shots/fieldmap-even.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 363px" width="1600" height="900" loading="lazy" alt="A Field Map that names no corner: EVEN FIELD, with the counted sentence under the map."><div class="txt"><h3><span>03</span>Read the map</h3><p>Sixty seconds later the Field Map prints: which spots you noticed, how brief a flare you still caught there, and which corner you noticed least, or that the field was even.</p></div></article>
     </div>
+    <p class="botnote">Steps 01 and 02 are frames from the game's UI self-test (mouse input scripted through Godot's own input); step 03 is a bot run (seed 20261226). No person played them.</p>
   </div>
 </section>
 
 <section id="trains">
   <div class="wrap">
-    <div class="sec-head"><span class="sec-num">02 · What it trains</span><div><h2>Noticing where you are not looking</h2><p>Most aim games train where you look. GLANCE measures what you still notice while you look somewhere else: 24 test spots on three rings around the screen plus 4 in the minimap, and 36 scored flares in 60 seconds.</p></div></div>
+    <div class="sec-head"><span class="sec-num">02 · What it measures</span><div><h2>Noticing where you are not looking</h2><p>Aiming is about the spot under your crosshair. GLANCE measures the rest of the screen: what you still notice at the edge while your cursor holds the centre. 24 test spots on three rings around the screen plus 4 in the minimap, and 36 scored flares in 60 seconds.</p></div></div>
     <div class="anatomy">
-      <div class="plate" id="plate">
+      <div class="plate" id="plate"><div class="plate-in">
         <img src="shots/fieldmap-named.webp" srcset="shots/fieldmap-named-800.webp 800w, shots/fieldmap-named.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 690px" width="1600" height="900" loading="lazy" alt="The Field Map with numbered marks; the numbers are explained in the list beside it.">
-        <span class="pin" data-k="1" style="left:25.4%;top:19.6%">1</span>
-        <span class="pin" data-k="2" style="left:6.2%;top:59.2%">2</span>
-        <span class="pin" data-k="3" style="left:6.2%;top:38.2%">3</span>
-        <span class="pin" data-k="4" style="left:31%;top:23.5%">4</span>
-        <span class="pin" data-k="5" style="left:68%;top:58.5%">5</span>
-        <span class="pin" data-k="6" style="left:96%;top:45.8%">6</span>
-        <span class="pin" data-k="7" style="left:77%;top:72%">7</span>
-      </div>
+        <span class="pin gl" data-k="1" style="top:23.3%">1</span>
+        <span class="pin gl" data-k="3" style="top:38.1%">3</span>
+        <span class="pin gl" data-k="2" style="top:59.2%">2</span>
+        <span class="pin" data-k="4" style="left:43.8%;top:23.3%">4</span>
+        <span class="pin" data-k="5" style="left:65%;top:73%">5</span>
+        <span class="pin gr" data-k="8" style="top:31.5%">8</span>
+        <span class="pin gr" data-k="6" style="top:48.5%">6</span>
+        <span class="pin gr" data-k="7" style="top:76.5%">7</span>
+      </div></div>
       <div>
         <ol class="keys" id="keys">
-          <li><button type="button" data-k="1"><span class="n">1</span><span><b>The verdict.</b> A corner is named only when its count clears a statistical bar (p &lt; 0.01); otherwise the map says the field was even, or that too few flares were noticed to compare.</span></button></li>
+          <li><button type="button" data-k="1"><span class="n">1</span><span><b>The verdict.</b> Under a LEAST NOTICED line, in red ink: A corner is named only when its count clears a statistical bar (p &lt; 0.01); otherwise the map says the field was even, or that too few flares were noticed to compare.</span></button></li>
           <li><button type="button" data-k="2"><span class="n">2</span><span><b>A noticed spot</b> turns amber, with the briefest flare you caught there, in milliseconds.</span></button></li>
           <li><button type="button" data-k="3"><span class="n">3</span><span><b>A missed spot</b> stays a grey ring with a dash.</span></button></li>
           <li><button type="button" data-k="4"><span class="n">4</span><span><b>Each ring's count:</b> flares caught out of flares shown on that ring.</span></button></li>
           <li><button type="button" data-k="5"><span class="n">5</span><span><b>The minimap box:</b> four more spots, inside a minimap, like the one a player has to keep checking.</span></button></li>
           <li><button type="button" data-k="6"><span class="n">6</span><span><b>Reliability:</b> false alarms and time out of the ring. Too many and the score is withheld (a stamp replaces it).</span></button></li>
-          <li><button type="button" data-k="7"><span class="n">7</span><span><b>Corners:</b> the four counts behind the verdict, each in its own corner, the named one in red ink.</span></button></li>
+          <li><button type="button" data-k="7"><span class="n">7</span><span><b>Corners:</b> the four counts behind the verdict, each in its own corner, the named one in red ink. Edge flares only: the minimap's four are counted on their own line.</span></button></li>
+          <li><button type="button" data-k="8"><span class="n">8</span><span><b>Score and edge speed:</b> a caught flare earns more the briefer it was. 65% of the score comes from catches and 35% from time in the ring, minus 40 per click with nothing there (up to 5), out of 1,000. Each catch makes the next flare briefer and each miss makes it longer; edge speed is the typical flare length over the last 16, in ms (lower is sharper).</span></button></li>
         </ol>
         <p class="note">A game, not a medical test. It borrows the look of a visual-field printout, not the claim.</p>
       </div>
@@ -295,41 +342,40 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
 
 <section id="setup">
   <div class="wrap">
-    <div class="sec-head"><span class="sec-num">03 · Set up a booth</span><div><h2>Two screens, no network</h2><p>Everything a booth needs is in the release: the game and its leaderboard. Scores stay on the booth machine, the game opens no network connection, and there are no accounts.</p></div></div>
+    <div class="sec-head"><span class="sec-num">03 · Set up a booth</span><div><h2>Two screens, no network</h2><p>The release holds the whole booth: the game and its leaderboard are one program. Scores stay on the booth machine, the game opens no network connection, and there are no accounts.</p></div></div>
     <div class="setup">
       <div>
         <ol class="do">
           <li><strong>Download and unzip</strong>Get the build for your computer from the <a class="link-quiet" href="https://github.com/edycutjong/glance/releases/latest">latest release</a>.</li>
-          <li><strong>Open an unsigned build once</strong>The builds are not signed or notarised, so your computer will warn.
+          <li><strong>Open an unsigned build once</strong>The builds have no developer certificate and are not notarised, so your computer will warn (these steps were not tried on a downloaded copy).
             <div class="os">
               <div><b>macOS</b> run <code>xattr -dr com.apple.quarantine GLANCE.app</code>, or open it once and use System Settings → Privacy &amp; Security → Open Anyway.</div>
               <div><b>Windows</b> SmartScreen: More info → Run anyway. Keep <code>GLANCE.exe</code>, <code>GLANCE.pck</code> and the data folder together.</div>
               <div><b>Linux</b> <code>chmod +x GLANCE.x86_64</code>; keep the <code>.pck</code> and data folder beside it; needs libicu.</div>
             </div>
           </li>
-          <li><strong>Plug in the second monitor, then start GLANCE</strong>A release build starts as the fullscreen booth kiosk and opens the board on the second monitor by itself (<code class="nb">--second-screen N</code> picks one). For a first look, add <code class="nb">--windowed</code>. The fullscreen path has not been run on a real display yet.</li>
+          <li><strong>Plug in the second monitor, then start GLANCE</strong>A release build starts as the fullscreen booth kiosk and opens the board on the second monitor by itself (<code class="nb">-- --second-screen N</code> picks one; the two dashes hand it to the game). For a first look, add <code class="nb">-- --windowed</code>. The fullscreen path has not been run on a real display yet.</li>
           <li><strong>One monitor works too</strong>After the day's first run the leaderboard shows on the same screen between runs; F2 hides or shows it.</li>
-          <li><strong>Keep the screens awake</strong>GLANCE does not stop display sleep or screensavers: turn them off on the booth machine.</li>
+          <li><strong>Keep the screens awake</strong>GLANCE asks the system to keep the display awake while it runs (Godot's keep-screen-on; macOS logs the request), but that was not tried over a booth day: turn off display sleep and screensavers on the booth machine anyway.</li>
         </ol>
       </div>
       <div>
         <div class="diagram">
-          <svg viewBox="0 0 560 318" role="img" aria-labelledby="dgt">
+          <svg viewBox="0 0 560 290" role="img" aria-labelledby="dgt">
             <title id="dgt">Booth layout seen from above: the player sits at arm's length from the play screen; the second screen faces the queue.</title>
             <rect x="150" y="120" width="260" height="70" fill="none" stroke="#262A27" stroke-width="2"/>
-            <text x="280" y="160" fill="#8E9087" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="16" letter-spacing="1.5" text-anchor="middle">TABLE</text>
+            <text x="280" y="160" fill="#8E9087" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="21" letter-spacing="1.5" text-anchor="middle">TABLE</text>
             <rect x="178" y="112" width="96" height="10" fill="#ECE7D6"/>
-            <text x="226" y="100" fill="#ECE7D6" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="18" letter-spacing="1.5" text-anchor="middle">PLAY SCREEN</text>
+            <text x="226" y="100" fill="#ECE7D6" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="23" letter-spacing="1.5" text-anchor="middle">PLAY SCREEN</text>
             <g transform="rotate(-20 345 150)"><rect x="296" y="196" width="98" height="10" fill="#ECE7D6"/></g>
-            <text x="404" y="250" fill="#ECE7D6" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="18" letter-spacing="1.5">SECOND SCREEN</text>
-            <circle cx="226" cy="70" r="16" fill="none" stroke="#FFB020" stroke-width="2"/>
-            <text x="226" y="40" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="15" text-anchor="middle">player, at arm's length</text>
+            <text x="404" y="250" fill="#ECE7D6" font-family="Big Shoulders Display, Arial Narrow, sans-serif" font-size="23" letter-spacing="1.5">SECOND SCREEN</text>
+            <circle cx="226" cy="70" r="16" fill="none" stroke="#ECE7D6" stroke-width="2"/>
+            <text x="226" y="40" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="19" text-anchor="middle">player, at arm's length</text>
             <g fill="none" stroke="#666A66" stroke-width="2"><circle cx="470" cy="60" r="11"/><circle cx="505" cy="78" r="11"/><circle cx="440" cy="40" r="11"/><circle cx="520" cy="112" r="11"/></g>
-            <text x="476" y="20" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="15" text-anchor="middle">the queue</text>
+            <text x="476" y="20" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="19" text-anchor="middle">the queue</text>
             <line x1="392" y1="228" x2="478" y2="122" stroke="#666A66" stroke-width="1.5" stroke-dasharray="4 5"/>
-            <text x="280" y="288" fill="#8E9087" font-family="Atkinson Hyperlegible, Arial, sans-serif" font-size="15" text-anchor="middle"><tspan x="280">board text is sized to read from about 3 m</tspan><tspan x="280" dy="20">(a design target, not yet tried at a booth)</tspan></text>
           </svg>
-          <p>The second screen faces the people waiting. The play window keeps the cursor inside it during a run, so a fast reach for an edge cannot slide onto the board.</p>
+          <p>The second screen faces the people waiting. During a run the play window asks the system to keep the cursor inside it, so a fast reach for an edge should not slide onto the board (not yet tried with a real mouse on two screens). Board text is sized to read from about 3 m, a design target not yet tried at a booth.</p>
         </div>
         <div class="ops">
           <h3>Operator keys</h3>
@@ -345,7 +391,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
               <tr><td>Ctrl+Shift+Q</td><td>quit (exit code 0, so the watchdog stops too)</td></tr>
             </tbody>
           </table>
-          <p class="note">Scores live in the Godot user folder (macOS <code>~/Library/Application Support/Godot/app_userdata/GLANCE/glance/</code>) or in <code class="nb">--data-dir</code>. The Linux and Windows locations are Godot's standard ones and were not checked on those systems.</p>
+          <p class="note">Scores live in the Godot user folder (macOS <code>~/<wbr>Library/<wbr>Application Support/<wbr>Godot/<wbr>app_userdata/<wbr>GLANCE/<wbr>glance/</code>) or in <code class="nb">-- --data-dir</code>. The Linux and Windows locations are Godot's standard ones and were not checked on those systems.</p>
         </div>
       </div>
     </div>
@@ -354,12 +400,13 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
 
 <section id="board">
   <div class="wrap">
-    <div class="sec-head"><span class="sec-num">04 · The second screen</span><div><h2>The queue watches the map fill in</h2><p>The board paints each run's catches exactly 10 seconds behind the run, so it can never help the player. When a run's map completes it holds for 8 seconds with its sentence, and the next run waits its turn.</p></div></div>
+    <div class="sec-head"><span class="sec-num">04 · The second screen</span><div><h2>The queue watches the map fill in</h2><p>The board paints each run's catches exactly 10 seconds behind the run, so it is not live feedback for the player. The score and the new row land only when the map completes, so the queue watches it fill in; the finished map holds for 8 seconds with its sentence, and the next run waits its turn.</p></div></div>
     <div class="states">
-      <figure class="state"><img src="shots/board-wait.webp" srcset="shots/board-wait-800.webp 800w, shots/board-wait.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 365px" width="1600" height="900" loading="lazy" alt="Second screen during the first seconds of a run: NOW PLAYING with the callsign, the empty chart, and LIVE MAP IN 6 S."><figcaption><b>Now playing</b>The empty chart and a countdown to the paint.</figcaption></figure>
-      <figure class="state"><img src="shots/board-live.webp" srcset="shots/board-live-800.webp 800w, shots/board-live.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 365px" width="1600" height="900" loading="lazy" alt="Second screen mid-run: LIVE, 10 S BEHIND THE RUN, the map with the caught spots in amber, and a progress bar."><figcaption><b>Live</b>Each catch lands in amber, 10 seconds late.</figcaption></figure>
-      <figure class="state"><img src="shots/board-justin.webp" srcset="shots/board-justin-800.webp 800w, shots/board-justin.webp 1600w" sizes="(max-width: 900px) calc(100vw - 48px), 365px" width="1600" height="900" loading="lazy" alt="Second screen after the run: JUST IN with the callsign, rank and score, and the completed map with its counted sentence."><figcaption><b>Just in</b>The complete map, the score and the sentence.</figcaption></figure>
+      <figure class="state"><img src="shots/board-wait.webp" srcset="shots/board-wait-800.webp 800w, shots/board-wait.webp 1280w" sizes="(max-width: 900px) calc(100vw - 48px), 365px" width="1280" height="830" loading="lazy" alt="Second screen during the first seconds of a run: NOW PLAYING with the callsign, the empty chart, and LIVE MAP IN 6 S."><figcaption><b>Now playing</b>The empty chart and a countdown to the paint.</figcaption></figure>
+      <figure class="state"><img src="shots/board-live.webp" srcset="shots/board-live-800.webp 800w, shots/board-live.webp 1280w" sizes="(max-width: 900px) calc(100vw - 48px), 365px" width="1280" height="830" loading="lazy" alt="Second screen mid-run: LIVE, 10 S BEHIND THE RUN, the map with the caught spots in amber, and a progress bar."><figcaption><b>Live</b>Each catch lands in amber, 10 seconds late.</figcaption></figure>
+      <figure class="state"><img src="shots/board-justin.webp" srcset="shots/board-justin-800.webp 800w, shots/board-justin.webp 1280w" sizes="(max-width: 900px) calc(100vw - 48px), 365px" width="1280" height="830" loading="lazy" alt="Second screen after the run: JUST IN with the callsign, rank and score, and the completed map with its counted sentence."><figcaption><b>Just in</b>The complete map, the score and the sentence.</figcaption></figure>
     </div>
+    <p class="botnote">The stage of the second screen, cropped (the ranking beside it is cut away here), from a bot run (seed 20261226, two sessions).</p>
   </div>
 </section>
 
@@ -376,7 +423,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
     </div>
     <div class="fail">
       <p><b>What failed or is untested</b></p>
-      <p>Frame work failed under load: p95 13.97 ms against a 12 ms limit (p99 16.10 ms passes), measured while the Mac ran other jobs. The soak ran before later fixes and was not re-run on the final code.</p>
+      <p>Frame work failed under load: p95 13.97 ms against a 12 ms limit (p99 16.10 ms passes), measured while the Mac ran other jobs. The soak ran before later fixes and was not re-run on the final code. Heap, object-count and CPU criteria pass only as amended after the first measured run (the original FAILs are printed beside them), and the offline and kill tests ran on earlier commits.</p>
       <p>The Windows build was never run; Linux ran headless in an emulated container; the macOS app ran only on the machine that built it. No outside playtest yet. Full list: the README's <a class="link-quiet" href="https://github.com/edycutjong/glance#honest-limits-8">Honest limits</a>.</p>
     </div>
   </div>
@@ -387,9 +434,10 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
     <div class="sec-head"><span class="sec-num">06 · Build from source</span><div><h2>C# and Godot</h2><p>.NET SDK 10 (pinned in <code>global.json</code>) and the Godot 4.8 .NET edition.</p></div></div>
     <div class="cmd" id="cmd-build"><button class="copy" type="button" data-copy="cmd-build">Copy</button>dotnet build glance.sln -warnaserror
 dotnet test glance.sln
+godot --headless --path src/Glance.Game --import
 godot --path src/Glance.Game
 scripts/booth-run.sh --second-screen 1</div>
-    <p class="note">The last line is the booth setup from source: fullscreen play, the board fullscreen on screen 1, and a relaunch if the game exits. How the JetBrains tools were used, and what they did not do, is in the README's <a class="link-quiet" href="https://github.com/edycutjong/glance#-jetbrains-tools">JetBrains Tools</a> section.</p>
+    <p class="note">The last line is the booth setup from source: fullscreen play, the board fullscreen on screen 1, and a relaunch if it crashes (Ctrl+Shift+Q stops it). How the JetBrains tools were used, and what they did not do, is in the README's <a class="link-quiet" href="https://github.com/edycutjong/glance#-jetbrains-tools">JetBrains Tools</a> section.</p>
   </div>
 </section>
 </main>
@@ -406,8 +454,10 @@ scripts/booth-run.sh --second-screen 1</div>
   // the download button names the visitor's system (every build is on the same release page)
   const dl = document.getElementById('dl');
   const ua = navigator.userAgent;
-  const os = /Mac/.test(ua) ? 'macOS' : /Win/.test(ua) ? 'Windows' : /Linux|X11/.test(ua) ? 'Linux' : '';
+  const mobile = /Android|iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const os = mobile ? '' : /Mac/.test(ua) ? 'macOS' : /Win/.test(ua) ? 'Windows' : /Linux|X11/.test(ua) ? 'Linux' : '';
   if (os) dl.textContent = 'Download for ' + os;
+  else if (mobile) dl.textContent = 'Get the desktop builds';
 
   // copy buttons
   document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
@@ -429,47 +479,86 @@ scripts/booth-run.sh --second-screen 1</div>
     b.addEventListener('blur', () => light(null));
   });
 
-  // three flares at the edge of the hero, once, while it is in view (none with reduced motion)
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const hero = document.getElementById('top');
-  const toy = document.getElementById('toy');
-  let shown = 0, caught = 0, timer = null, running = false;
-  const edgePoint = () => {
-    // only the part of the hero that is on screen: a flare below the fold would be scored but never seen
-    const r = hero.getBoundingClientRect(), w = hero.clientWidth, m = 26;
-    const top = Math.max(0, -r.top) + m + 70; // clear of the header strip
-    const bottom = Math.min(hero.clientHeight, innerHeight - r.top) - m;
-    const side = Math.floor(Math.random() * 4);
-    const along = 0.12 + Math.random() * 0.76;
-    const y = top + ((bottom - top) * along);
-    return side === 0 ? [m, y] : side === 1 ? [w - m, y] : side === 2 ? [w * along, top] : [w * along, bottom];
+  // try the edge: four flares, one near each corner of the screen, answered like the game (one input, no aiming):
+  // any key or a click while a flare is live counts as caught; a press with nothing live counts as a false alarm
+  const box = document.getElementById('try'), go = document.getElementById('try-go');
+  const out = document.getElementById('try-out'), map = document.getElementById('try-map');
+  const corners = [['ul', 'upper left'], ['ur', 'upper right'], ['ll', 'lower left'], ['lr', 'lower right']];
+  const WINDOW = 1000, SHOW = 250;
+  let run = null;
+  const place = k => {
+    const w = innerWidth, h = innerHeight, mx = Math.max(28, w * 0.05), my = Math.max(28, h * 0.07), top = 104;
+    const x = k[1] === 'l' ? mx + Math.random() * w * 0.12 : w - mx - Math.random() * w * 0.12;
+    const y = k[0] === 'u' ? top + Math.random() * h * 0.1 : h - my - Math.random() * h * 0.1;
+    return [x, y];
   };
-  const blink = () => {
-    const [x, y] = edgePoint();
-    const f = document.createElement('button');
-    f.className = 'flare'; f.type = 'button'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
-    f.style.left = x + 'px'; f.style.top = y + 'px';
-    let live = true;
-    f.addEventListener('pointerdown', () => { if (!live) return; live = false; caught++; f.classList.add('caught'); });
-    hero.appendChild(f);
-    requestAnimationFrame(() => f.classList.add('on'));
-    setTimeout(() => { live = false; }, 900);
-    setTimeout(() => f.remove(), 1400);
-    shown++;
-    if (shown < 3) { timer = setTimeout(blink, 2600 + Math.random() * 2600); }
-    else { setTimeout(report, 1500); }
+  const answer = t => {
+    const live = run.live;
+    if (live && live.at && !live.hit && t - live.at <= WINDOW) { live.hit = Math.max(1, Math.round(t - live.at)); live.el.classList.add('caught'); }
+    else run.fa++;
   };
-  const report = () => {
-    running = false;
-    toy.innerHTML = 'Three flares blinked at the edge of this page while you read. You caught <b>' + caught + ' of 3</b>. A run shows you 36 in 60 seconds. <button type="button" id="again">Again</button>';
-    document.getElementById('again').addEventListener('click', start);
+  const onKey = e => {
+    if (!run) return;
+    if (e.key === 'Escape') { stop(); out.textContent = 'Stopped. Nothing was kept.'; return; }
+    if (e.repeat || ['Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key) || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault(); answer(e.timeStamp);
   };
-  const start = () => { shown = 0; caught = 0; running = true; toy.textContent = ''; timer = setTimeout(blink, 2200); };
-  let started = false;
-  new IntersectionObserver(es => es.forEach(e => {
-    if (e.isIntersecting && e.intersectionRatio > 0.5 && !started) { started = true; start(); }
-    if (!e.isIntersecting && running) { clearTimeout(timer); running = false; toy.textContent = ''; started = false; }
-  }), { threshold: [0, 0.5] }).observe(hero);
+  const onPtr = e => { if (run && e.button === 0) answer(e.timeStamp); };
+  const onClick = e => { if (run) { e.preventDefault(); e.stopPropagation(); } }; // a click mid-run only answers: it never follows a link
+  const onHide = () => { if (document.hidden && run) { stop(); out.textContent = 'Stopped when the tab was hidden.'; } };
+  const stop = () => {
+    if (!run) return;
+    run.timers.forEach(clearTimeout);
+    document.querySelectorAll('.flare').forEach(f => f.remove());
+    removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPtr, true); removeEventListener('click', onClick, true);
+    document.removeEventListener('visibilitychange', onHide);
+    box.classList.remove('running'); go.disabled = false; go.textContent = 'Try the edge \u00b7 4 flares';
+    run = null;
+  };
+  const flash = k => {
+    const [x, y] = place(k);
+    const el = document.createElement('div');
+    el.className = 'flare'; el.setAttribute('aria-hidden', 'true');
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+    document.body.appendChild(el);
+    const live = { el, at: 0, hit: 0 };
+    run.live = live; run.res[k] = live;
+    requestAnimationFrame(ts => { el.classList.add('on'); live.at = ts; });
+    run.timers.push(setTimeout(() => el.classList.remove('on'), SHOW));
+    run.timers.push(setTimeout(() => { if (run && run.live === live) run.live = null; }, WINDOW));
+    run.timers.push(setTimeout(() => el.remove(), WINDOW + 400));
+  };
+  const finish = () => {
+    const r = run; stop();
+    let caught = 0, slow = null;
+    corners.forEach(([k, name]) => {
+      const hit = r.res[k] ? r.res[k].hit : 0;
+      const g = map.querySelector('[data-c="' + k + '"]');
+      g.classList.toggle('hit', hit > 0);
+      g.querySelector('text').textContent = hit ? hit + ' ms' : '\u2014';
+      if (hit) { caught++; if (!slow || hit > slow[1]) slow = [name, hit]; }
+    });
+    map.hidden = false;
+    const fa = r.fa ? ' ' + r.fa + (r.fa === 1 ? ' press' : ' presses') + ' came with nothing on screen.' : '';
+    const tail = caught === 4 ? ' Slowest: ' + slow[0] + ', ' + slow[1] + ' ms.' : caught === 0 ? ' The edge is hard, which is the point.' : '';
+    out.innerHTML = 'You caught <b>' + caught + ' of 4</b>.' + tail + fa + ' Four flares can\u2019t name a corner: a real run scores 36 and names one only when its count clears p &lt; 0.01. <button type="button" id="try-again">Again</button>';
+    document.getElementById('try-again').addEventListener('click', start);
+  };
+  const start = () => {
+    stop(); map.hidden = true; out.textContent = '';
+    run = { timers: [], live: null, fa: 0, res: {} };
+    box.classList.add('running'); go.disabled = true; go.textContent = 'Watching\u2026 Esc stops';
+    if (document.activeElement) document.activeElement.blur();
+    addEventListener('keydown', onKey, true); addEventListener('pointerdown', onPtr, true); addEventListener('click', onClick, true);
+    document.addEventListener('visibilitychange', onHide);
+    const order = corners.map(c => c[0]).sort(() => Math.random() - 0.5);
+    let t = 1400 + Math.random() * 900;
+    order.forEach(k => { run.timers.push(setTimeout(() => flash(k), t)); t += 1600 + Math.random() * 1700; });
+    run.timers.push(setTimeout(finish, t + 200));
+  };
+  const how = document.getElementById('try-how');
+  if (how && matchMedia('(hover: none) and (pointer: coarse)').matches) how.textContent = 'Keep your eyes on this line. Four amber flares blink once each, one near each corner of your screen: tap anywhere the moment you see one. Four flares, not the test.';
+  go.addEventListener('click', start);
 })();
 </script>
 </body>
