@@ -10,14 +10,14 @@ Bots play through the session API (no OS mouse events, no cursor drawn). No huma
   LOOP PASS sessions=1 mismatches=0 back_in_attract=true live_run=False
   MARKS seed=20261227 countdown=89 attract_end=89 playing=270 result=3870 back_in_attract=4829 just_in=4470 busy=3316 busy_amber=10171 offset=0
 
-## hook: amber flare discs found in the recorded play frames from 0.1 s before play starts to 9.0 s (demo_edit.py hook_flares)
-  6 flares: 1.317 s, 2.517 s, 3.717 s, 4.917 s, 6.117 s, 8.483 s
-  the first 4 are the warm-ups, scheduled 1.2 / 2.4 / 3.6 / 4.8 s after play starts (src/Glance.Core/Constants.cs WarmupOnsetsMs; the clip starts 0.1 s before play);
-  the minimap box held no amber in this window (separate scan).
-  recorded frames each flare was seen in (60 fps): 28, 28, 28, 28, 10, 9; warm-ups are 450 ms (Constants.WarmupDurationMs, 27 frames;
-  the detector counts 28), the first scored flare 150 ms (Constants.StartDurationMs, 9 frames; it counts 10): flares 5 and 6 were each seen for under 0.2 s.
-  the bot's clicks in its run log (runs/01MAM6NF3G8A0M00HR4MYPBS36.json, clicks_ms, ms after play starts): 29 in the run,
-  the first at 1.610 s; 5 by the hook's freeze. The edit draws these clicks in the left margin; it draws no cursor.
+## hook: amber flare discs found in the recorded play frames from 33.6 s to 42.6 s after play starts (frames 2286-2826 at 60 fps; demo_edit.py hook_flares)
+  7 flares in the clip's 9 seconds, at 34.000, 35.267, 36.400, 37.433, 38.800, 40.200 and 41.600 s after play starts
+  recorded frames each flare was seen in (60 fps): 9, 8, 7, 6, 6, 4, 7. Flare 6 (40.200 s, at x 1666, y 699: lower right) was seen in 4 frames;
+  flare 7 (41.600 s, at x 1654, y 814) is on the minimap (src/Glance.Core/Constants.cs MinimapLeft 1580, MinimapTop 740: the inset at the lower right).
+  the bot's clicks in its run log (runs/01MAM6NF3G8A0M00HR4MYPBS36.json, clicks_ms, ms after play starts): 29 in the run; 5 in the clip,
+  at 34396, 35751, 36760, 37808 and 39321 ms, one inside each of flares 1-5's response windows (Constants.cs MinResponseMs 120, MaxResponseMs 1000);
+  none for flares 6 and 7 (the next click is at 44444 ms). The run's day-file row has fa 0 and catch_fa 0, so the edit counts its clicks as catches;
+  it draws them in the left margin and draws no cursor. The play scene's 4 warm-ups: 1.2 / 2.4 / 3.6 / 4.8 s, 450 ms each (WarmupOnsetsMs, WarmupDurationMs).
 
 ## board in the main take (data/day-2026-12-24.jsonl): 7 runs, all bot runs; best 547 (AZURE-HERON, seed 20261220); the main run 499 at #5 of 7
 
