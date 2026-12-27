@@ -1,8 +1,14 @@
 name: ci
 
+# Stage 1 Quality ──┐                    ┌─> Stage 4 Play (Linux, Windows, macOS) ─┐
+#                   ├─> Stage 3 Build ───┤                                         ├─> Stage 6 Deploy (main only)
+# Stage 2 Security ─┘                    └─> Stage 5 Performance ──────────────────┘
+#
+# When all six pass on main, release.yml works out the version and publishes the three builds made in stage 3.
+
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -19,38 +25,190 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: "true"
 
 jobs:
-  build-test-smoke:
+  quality:
+    name: "Stage 1 · Quality"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-
-      - name: Build (warnings are errors)
+      - name: Build (compiler, analyzer and style warnings are errors)
         run: dotnet build glance.sln -warnaserror -nologo
-
-      - name: Test
+      - name: Unit and property tests
         run: dotnet test glance.sln --no-build -nologo --logger "console;verbosity=normal"
+      - name: Shell scripts (ShellCheck, errors only)
+        run: shellcheck --severity=error scripts/*.sh
 
-      - name: Fetch Godot .NET ${{ env.GODOT_VERSION }} (official release, SHA-512 checked)
+  security:
+    name: "Stage 2 · Security"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: No secrets in the full history (gitleaks)
         run: |
           set -euo pipefail
-          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
-          zip="Godot_v${GODOT_VERSION}_mono_linux_x86_64.zip"
-          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
-          curl -fsSL -o "$zip" "$base/$zip"
-          curl -fsSL -o SHA512-SUMS.txt "$base/SHA512-SUMS.txt"
-          grep " $zip\$" SHA512-SUMS.txt | sha512sum -c -
-          unzip -q "$zip"
-          bin="$(find "$PWD" -type f -name 'Godot_v*_mono_linux*.x86_64' | head -1)"
-          chmod +x "$bin"
-          echo "GODOT=$bin" >> "$GITHUB_ENV"
+          ver=8.30.1
+          mkdir -p "$RUNNER_TEMP/gl"
+          curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${ver}/gitleaks_${ver}_linux_x64.tar.gz" | tar -xz -C "$RUNNER_TEMP/gl" gitleaks
+          "$RUNNER_TEMP/gl/gitleaks" git . --log-opts="--all" --redact --verbose
+      - name: No known-vulnerable NuGet packages, direct or transitive
+        run: |
+          set -euo pipefail
+          dotnet restore glance.sln -nologo
+          out="$(dotnet list glance.sln package --vulnerable --include-transitive 2>&1)"
+          echo "$out"
+          if grep -qE "has the following vulnerable packages|NU1900|error:" <<< "$out"; then exit 1; fi
 
-      - name: Headless boot smoke (3,600 fixed 1/60 s frames)
+  build:
+    name: "Stage 3 · Build the three exports"
+    needs: [quality, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Godot .NET ${{ env.GODOT_VERSION }} and its export templates (SHA-512 checked)
+        run: scripts/ci-godot.sh --templates
+      - name: Stamp the version into the exports
+        run: |
+          set -euo pipefail
+          read -r last next bump <<< "$(scripts/next-version.sh)"
+          echo "version: $last -> $next ($bump)" | tee -a "$GITHUB_STEP_SUMMARY"
+          sed -i -E "s/^(application\/(short_)?version)=.*/\1=\"${next#v}\"/; s/^(application\/(file|product)_version)=.*/\1=\"${next#v}.0\"/" src/Glance.Game/export_presets.cfg
+          grep -E '^application/.*version=' src/Glance.Game/export_presets.cfg
+      - run: scripts/export.sh macOS Windows Linux
+      - name: Pack
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp dist/macos/GLANCE.zip out/GLANCE-macos.zip
+          (cd dist/windows && zip -qr ../../out/GLANCE-windows-x86_64.zip .)
+          (cd dist/linux && zip -qr ../../out/GLANCE-linux-x86_64.zip .)
+          cd out && sha256sum GLANCE-*.zip | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: exports
+          path: out/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+  play:
+    name: "Stage 4 · Play it (${{ matrix.name }})"
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, os: ubuntu-latest, zip: GLANCE-linux-x86_64.zip, bin: app/GLANCE.x86_64 }
+          - { name: Windows, os: windows-latest, zip: GLANCE-windows-x86_64.zip, bin: app/GLANCE.exe }
+          - { name: macOS, os: macos-latest, zip: GLANCE-macos.zip, bin: app/GLANCE.app/Contents/MacOS/GLANCE }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: exports
+          path: out/
+      - name: Unpack
+        run: if command -v unzip; then unzip -q "out/${{ matrix.zip }}" -d app; else 7z x -y -oapp "out/${{ matrix.zip }}"; fi
+      - name: A seeded bot plays one full session in the exported build
+        run: scripts/run-export.sh "$PWD/${{ matrix.bin }}"
+
+  source-loop:
+    name: "Stage 4 · Play it (from source)"
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: scripts/ci-godot.sh
+      - name: Boot smoke (3,600 fixed 1/60 s frames)
         run: scripts/smoke.sh 3600
-
-      - name: Headless game loop (bot plays 3 full sessions through the real scene)
+      - name: A bot plays 3 full sessions, then every operator key is checked
         run: scripts/loop.sh 3
+
+  performance:
+    name: "Stage 5 · Performance"
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: 1,000 simulated bot sessions on the core (memory, CPU, leaderboard integrity)
+        run: |
+          set -uo pipefail
+          dotnet run --project src/Glance.Soak -c Release -- --sessions 1000 --build "${GITHUB_SHA::7}" | tee "$RUNNER_TEMP/h1.txt" || true
+          # These block: net heap, leaderboard integrity, errors, exact replay, ranking rules.
+          for m in "M1 managed heap" "M7 leaderboard integrity" "M9 errors" "M10 determinism" "M11 ranked integrity"; do
+            grep -qE "^H1 $m.* PASS" "$RUNNER_TEMP/h1.txt" || { echo "::error::H1 $m did not pass"; exit 1; }
+          done
+          # Resident memory and CPU time depend on this shared machine: a FAIL is shown as a warning, never hidden.
+          { grep -E "^H1 (M2|M5)[^:]* FAIL" "$RUNNER_TEMP/h1.txt" || true; } | while read -r l; do echo "::warning::$l"; echo "- $l" >> "$GITHUB_STEP_SUMMARY"; done
+      - name: Lighthouse on the booth page
+        run: npx --yes @lhci/cli@0.18.0 autorun
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: performance
+          path: |
+            ${{ runner.temp }}/h1.txt
+            .lighthouseci/report/
+          include-hidden-files: true
+          retention-days: 14
+
+  deploy:
+    name: "Stage 6 · Deploy the booth page"
+    needs: [play, source-loop, performance]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/
+      - id: pages
+        uses: actions/deploy-pages@v5
+      - name: The live page answers
+        env:
+          URL: ${{ steps.pages.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          for p in "" architecture.html; do
+            curl -sSfL --retry 6 --retry-delay 5 --retry-all-errors "${URL%/}/$p" -o page.html
+            grep -q GLANCE page.html && echo "OK ${URL%/}/$p"
+          done

@@ -15,19 +15,29 @@ jobs:
   analyze:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { language: csharp, mode: manual }
+          - { language: actions, mode: none }
+          - { language: python, mode: none }
+          - { language: javascript-typescript, mode: none }
     permissions:
       contents: read
       security-events: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - if: matrix.language == 'csharp'
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
       - uses: github/codeql-action/init@v4
         with:
-          languages: csharp
-          build-mode: manual
-      - run: dotnet build glance.sln -nologo -p:UseSharedCompilation=false
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.mode }}
+      - if: matrix.language == 'csharp'
+        run: dotnet build glance.sln -nologo -p:UseSharedCompilation=false
       - uses: github/codeql-action/analyze@v4
         with:
-          category: "/language:csharp"
+          category: "/language:${{ matrix.language }}"
