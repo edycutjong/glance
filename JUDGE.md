@@ -10,7 +10,7 @@ Category 3, Event Mini Game. The same page on the web: [glance.edycu.dev/judge](
 2. Keep your eyes on the ring. Click when amber flashes at the edge. Four flares, then you see which ones you caught.
 3. Scroll down for the Field Map and the second screen from a full run.
 
-This is a taste in the browser. The real game is a desktop build.
+This is a taste in the browser. The real game is a desktop build. To watch it instead: the [demo video](https://youtu.be/A0fsu1faHwk) (2:49, captions on; every gameplay frame is a labelled bot run).
 
 ## 3 minutes, the real game
 
