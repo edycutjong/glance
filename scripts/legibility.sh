@@ -2,7 +2,7 @@
 # YouTube legibility proxy for the flares (build-plan P1d): render 10 s of REAL play with Godot's movie maker
 # (fixed 60 fps, PNG frames, seeded bot), then encode it the way a viewer receives it and count, per encode, how many
 # frames still show each flare and how bright it stays. A flare = amber pixels (R - B high) away from the ring.
-# This is a proxy: the binding check is a human watching on a phone and a laptop (HUMAN-TODO), and the rendered edit in P6.
+# This is a proxy: the binding check is a human watching on a phone and a laptop (still to do), and the rendered edit in P6.
 # Usage: scripts/legibility.sh [out.txt]   (default bench/legibility-p1d.txt)
 set -euo pipefail
 cd "$(dirname "$0")/.."

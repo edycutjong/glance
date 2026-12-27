@@ -45,7 +45,7 @@ BAND_Y, FOOT_Y = 958, 1046
 XF = 0.25                               # dissolve between scenes (s)
 LEAD, TAIL = 0.2, 0.35                  # VO starts LEAD after its scene starts; TAIL of air after it ends
 # phrase starts inside each VO clip (s): ffmpeg silencedetect (noise -38 dB) on the final clips, word starts cross-checked
-# with Whisper word timestamps (assets/demo/work/words.py, kitchen)
+# with Whisper word timestamps (made outside this repo)
 CUE = dict(
     minimap=8.42, corners=9.58, screen_end=4.98,                                 # vo01
     ring=2.73, amber=4.73, warmup=7.25, after=10.93,                             # vo02

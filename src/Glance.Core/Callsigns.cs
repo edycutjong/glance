@@ -5,7 +5,7 @@ namespace Glance.Core;
 /// <summary>
 /// Auto-generated callsigns (no keyboard at a booth): 64 adjectives x 64 nouns = 4,096, drawn without replacement
 /// within a day so no two of today's players share one. Curated: no people's names, brands, body or violence words.
-/// The word list is reviewed by a human in Rider before the booth (HUMAN-TODO).
+/// Read both word lists once before using them at a public booth.
 /// </summary>
 public static class Callsigns
 {
