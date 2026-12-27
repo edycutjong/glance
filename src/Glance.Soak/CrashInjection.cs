@@ -139,7 +139,7 @@ internal static class CrashInjection
         var garbage = 0;
         foreach (var l in lines)
         {
-            try { ids.Add(JsonDocument.Parse(l).RootElement.GetProperty("id").GetString()!); }
+            try { ids.Add(JsonElement.Parse(l).GetProperty("id").GetString()!); }
             catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { garbage++; }
         }
         var dupes = ids.Count - ids.Distinct(StringComparer.Ordinal).Count();

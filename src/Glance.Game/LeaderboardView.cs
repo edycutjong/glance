@@ -15,8 +15,6 @@ public interface IBoardFeed
     SessionState State { get; }
     int PlayMs { get; }
     string Callsign { get; }
-    /// <summary>Today's best human Field Map (replayed from its stored trace), drawn faintly behind the board.</summary>
-    FieldMapPainter? BestMap { get; }
     bool ReducedMotion { get; }
     /// <summary>The run just saved (ranked only): its Field Map blooms again in the board's panel.</summary>
     FieldMapPainter? JustIn { get; }
@@ -53,9 +51,13 @@ public partial class LeaderboardView : Node2D
     private const long SlideMs = 650;
     private const long HighlightMs = 9_000;
     /// <summary>After a save: the row lands, then the run's Field Map takes the right two-thirds as a card, then settles into the panel.</summary>
-    private const long CardInMs = 1_200;
-    private const long CardOutMs = 6_800; // in, bloom, hold, back into the frame: all inside the live queue's 8 s hold
+    private const long CardOutMs = 6_800; // the JUST IN stage holds this long, then folds back into the panel: inside the live queue's 8 s hold
     private const long CardMoveMs = 650;
+    private const float CompactRight = 580; // the table's right edge while the stage is open
+    private static readonly Rect2 PanelPlate = new(PanelLeft - 24, 168, PanelRight - PanelLeft + 24, 812);
+    private static readonly Rect2 StagePlate = new(620, 168, PanelRight - 620, 812);
+    private static readonly Rect2 StageMap = new(680, 240, 1116, 628); // 16:9, the map a queue reads from three metres
+    private float _stageK; // 0 = full table + panel, 1 = compact table + stage (eased when drawn)
     /// <summary>How long a saved run stays "just in" before the panel invites the next player again.</summary>
     public const long JustInMs = 25_000;
     private string? _justInRank;
@@ -122,12 +124,17 @@ public partial class LeaderboardView : Node2D
             GD.Print("CAPTURE " + _pendingCapture);
             _pendingCapture = null;
         }
-        if (_feed.BoardVersion != _version)
+        // the just-saved run lands in the table (row, run count, BEAT THIS, the room) only when its delayed map has
+        // finished painting and JUST IN shows the score: reloading at run end would give the ending away while the
+        // queue still watches the map fill in. A first load, an archive or a rename outside a paint loads at once.
+        if (_feed.BoardVersion != _version && (_version < 0 || _feed.LiveNow.Mode != LiveMode.Painting))
         {
             Reload();
             _reloadAtMs = Now();
         }
         MaybeCapture();
+        var target = StageWanted(Now()) ? 1f : 0f;
+        _stageK = _feed.ReducedMotion ? target : Mathf.MoveToward(_stageK, target, (float)delta / (CardMoveMs / 1000f));
         var k = _feed.ReducedMotion ? 1f : 1f - Mathf.Exp(-(float)delta * 9f);
         for (var i = 0; i < _rows.Count; i++)
         {
@@ -150,11 +157,12 @@ public partial class LeaderboardView : Node2D
         var key = _feed.State switch
         {
             SessionState.Attract when _rows.Count == 0 && since > 600 => "board-empty",
+            SessionState.Playing when _feed.PlayMs is > 4_000 and < 6_000 && _feed.LiveNow.Mode != LiveMode.Painting && _stageK >= 1f => "board-wait",
             SessionState.Playing when _feed.PlayMs > 40_000 && _feed.LiveNow.Mode == LiveMode.Painting => "board-live",
             SessionState.Result when _feed.LastRecordedId is not null && since is > 1_300 and < 3_000 => "board-landing",
             SessionState.Result or SessionState.Attract when _feed.LiveNow.Mode == LiveMode.Holding && Now() - _feed.JustInAtMs is > 3_000 and < 5_000 => "board-card",
             SessionState.Attract when _rows.Count > 0 && Now() - _feed.JustInAtMs > JustInMs + 1_000 => "board-room",
-            SessionState.Result or SessionState.Attract when _feed.LastRecordedId is not null && since > 14_000 => "board-settled",
+            SessionState.Result or SessionState.Attract when _feed.LastRecordedId is not null && _stageK <= 0f && Now() - _feed.JustInAtMs > CardOutMs + CardMoveMs + 500 => "board-settled",
             _ => null,
         };
         if (key is null || !_captured.Add(key + "-" + _todayCount.ToString(Inv)))
@@ -238,10 +246,8 @@ public partial class LeaderboardView : Node2D
         var now = Now();
         var reduced = _feed.ReducedMotion;
         DrawRect(new Rect2(0, 0, 1920, 1080), Tokens.Bg);
-        // the day's best map, faint, behind everything (a static ghost from the stored trace, not a replay)
-        _feed.BestMap?.Draw(this, new Rect2(0, 0, 1920, 1080), float.MaxValue, _data, 0.09f, showNumerals: false, inset: false); // faint: the table text always wins
-
-        DrawRect(new Rect2(0, 0, 1920, 139), Tokens.Bg); // the ghost stays behind the table, never in the header band
+        // no ghost of the day's best map behind the table any more: with the panel covering its right side it read as smudges
+        var sk = FieldMapPainter.Ease(_stageK);
         // header
         Text(_display, "GLANCE", new Vector2(TableLeft, 104), 88, Tokens.Ink, 400, HorizontalAlignment.Left);
         Text(_display, "TODAY'S FIELD", new Vector2(TableLeft + 336, 104), 48, Tokens.Muted, 500, HorizontalAlignment.Left);
@@ -250,9 +256,15 @@ public partial class LeaderboardView : Node2D
         Text(_data, string.Create(Inv, $"{_todayCount} {(_todayCount == 1 ? "run" : "runs")} today"), new Vector2(PanelLeft, 114), 30, Tokens.Ink, PanelRight - PanelLeft, HorizontalAlignment.Right);
         DrawLine(new Vector2(TableLeft, 138), new Vector2(PanelRight, 138), Tokens.Rule, 2f);
 
-        DrawTable(now, reduced);
-        DrawPanel(now, reduced);
-        DrawCard(now, reduced);
+        DrawTable(now, reduced, sk);
+        if (sk < 1f)
+        {
+            DrawPanel(now, reduced);
+        }
+        if (sk > 0f)
+        {
+            DrawStage(now, reduced, sk);
+        }
 
         // footer: the offline promise and the honest line, both readable from the queue
         DrawLine(new Vector2(TableLeft, 1004), new Vector2(PanelRight, 1004), Tokens.Rule, 2f);
@@ -267,21 +279,32 @@ public partial class LeaderboardView : Node2D
         Text(_body, "A game, not a medical test.", new Vector2(PanelLeft - 200, 1050), 28, Tokens.Muted, PanelRight - PanelLeft + 200, HorizontalAlignment.Right);
     }
 
-    private void DrawTable(long now, bool reduced)
+    private void DrawTable(long now, bool reduced, float sk)
     {
+        // while a run is on the stage the table compacts to rank, callsign, corner glyph and score: never covered,
+        // so the top 10 is always a finished, readable ranking (P1d r3 finding)
+        var right = Mathf.Lerp(TableRight, CompactRight, sk);
+        var callX = Mathf.Lerp(TableLeft + 120, TableLeft + 90, sk);
+        var callW = Mathf.Lerp(380, 246, sk);
+        var glyphX = Mathf.Lerp(TableLeft + 534, CompactRight - 136, sk);
+        var glyphR = Mathf.Lerp(34, 24, sk);
+        var scoreRight = Mathf.Lerp(TableRight - 220, CompactRight, sk);
+        var full = 1f - Mathf.Clamp(sk * 2f, 0f, 1f); // the corner word and edge speed fade out first
+
         // column labels
         var label = Tokens.Muted;
         Text(_body, "RANK", new Vector2(TableLeft, 192), 28, label, 120, HorizontalAlignment.Left);
-        Text(_body, "CALLSIGN", new Vector2(TableLeft + 120, 192), 28, label, 400, HorizontalAlignment.Left);
-        Text(_body, "LEAST-NOTICED", new Vector2(TableLeft + 500, 192), 28, label, 300, HorizontalAlignment.Left);
-        Text(_body, "SCORE", new Vector2(TableRight - 440, 192), 28, label, 220, HorizontalAlignment.Right);
-        Text(_body, "EDGE SPEED", new Vector2(TableRight - 200, 192), 28, label, 200, HorizontalAlignment.Right);
+        Text(_body, "CALLSIGN", new Vector2(callX, 192), 28, label, 400, HorizontalAlignment.Left);
+        // compact: the glyph column has no word of its own; a short label 6 px before SCORE read as "LEAST SCORE"
+        Text(_body, "LEAST-NOTICED", new Vector2(TableLeft + 500, 192), 28, label.WithAlpha(full), 300, HorizontalAlignment.Left);
+        Text(_body, "SCORE", new Vector2(scoreRight - 220, 192), 28, label, 220, HorizontalAlignment.Right);
+        Text(_body, "EDGE SPEED", new Vector2(TableRight - 200, 192), 28, label.WithAlpha(full), 200, HorizontalAlignment.Right);
 
         // ruled rows: ten slots always, so an empty board still reads as a board
         for (var i = 0; i <= 10; i++)
         {
             var y = RowTop + (i * RowH);
-            DrawLine(new Vector2(TableLeft, y), new Vector2(TableRight, y), Tokens.Rule, i == 0 ? 2f : 1f);
+            DrawLine(new Vector2(TableLeft, y), new Vector2(right, y), Tokens.Rule, i == 0 ? 2f : 1f);
         }
         for (var i = _rows.Count; i < 10; i++)
         {
@@ -294,10 +317,12 @@ public partial class LeaderboardView : Node2D
         }
         if (_rows.Count == 0)
         {
-            var plate = new Rect2(TableLeft, RowTop + (3.9f * RowH), TableRight - TableLeft, 92);
+            var plate = new Rect2(TableLeft, RowTop + (3.9f * RowH), right - TableLeft, 92);
             DrawRect(plate, Tokens.Bg);
             DrawRect(plate, Tokens.Rule, false, 2f);
-            Text(_display, "FIRST RUN SETS TODAY'S SCORE TO BEAT", new Vector2(TableLeft, plate.Position.Y + 66), 56, Tokens.Ink, TableRight - TableLeft); // caps centred in the plate
+            const string first = "FIRST RUN SETS TODAY'S SCORE TO BEAT";
+            var fs = Fit(_display, first, plate.Size.X - 40, 56, 28);
+            Text(_display, first, new Vector2(TableLeft, plate.Position.Y + 46 + (fs * 0.36f)), fs, Tokens.Ink, plate.Size.X); // caps centred in the plate
             return;
         }
 
@@ -312,40 +337,40 @@ public partial class LeaderboardView : Node2D
             if (a.Fresh && age < HighlightMs)
             {
                 // the newest row: an amber wash that fades and a bar on the left edge, so the queue sees it land
-                DrawRect(new Rect2(TableLeft - 8, y + 2, (TableRight - TableLeft + 16) * grow, RowH - 4), Tokens.Ink.WithAlpha(0.07f * Mathf.Max(glow, 0.35f))); // amber means "noticed" only
+                DrawRect(new Rect2(TableLeft - 8, y + 2, (right - TableLeft + 16) * grow, RowH - 4), Tokens.Ink.WithAlpha(0.07f * Mathf.Max(glow, 0.35f))); // amber means "noticed" only
                 DrawRect(new Rect2(TableLeft - 20, y + 6, 8, RowH - 12), Tokens.Ink.WithAlpha(Mathf.Max(glow, 0.4f)));
             }
             var alpha = grow;
             var x = TableLeft + ((1f - grow) * 120f);
             var top = row.Rank == 1;
             Text(_data, row.RankLabel, new Vector2(x, y + 52), 40, Tokens.Ink.WithAlpha(alpha), 110, HorizontalAlignment.Left);
-            Text(_body, row.Callsign, new Vector2(x + 120, y + 52), 40, Tokens.Ink.WithAlpha(alpha), 380, HorizontalAlignment.Left);
+            Text(_body, row.Callsign, new Vector2(x + (callX - TableLeft), y + 52), Fit(_body, row.Callsign, callW, 40, 28), Tokens.Ink.WithAlpha(alpha), callW + 10, HorizontalAlignment.Left);
             // the corner glyph lands last: in from 2.4x with a red ring, the moment the queue reads the finding
             var land = reduced || !a.Fresh ? 1f : FieldMapPainter.Ease(Mathf.Clamp((age - 300) / 550f, 0f, 1f));
-            var gc = new Vector2(x + 534, y + (RowH / 2));
+            var gc = new Vector2(x + (glyphX - TableLeft), y + (RowH / 2));
             if (land < 1f && age > 300)
             {
-                Glyph(gc, 34f * (1f + (1.4f * (1f - land))), row, land * alpha);
+                Glyph(gc, glyphR * (1f + (1.4f * (1f - land))), row, land * alpha);
             }
             else
             {
-                Glyph(gc, 34f, row, alpha);
+                Glyph(gc, glyphR, row, alpha);
             }
             if (a.Fresh && !reduced && age is > 750 and < 1_500 && row.Glyph == GlyphKind.Named)
             {
                 var k = (age - 750) / 750f;
-                DrawArc(gc, 34f + (k * 3f), 0, Mathf.Tau, 48, Tokens.Alert.WithAlpha(1f - k), 3f, true); // stays inside the row
+                DrawArc(gc, glyphR + (k * 3f), 0, Mathf.Tau, 48, Tokens.Alert.WithAlpha(1f - k), 3f, true); // stays inside the row
             }
-            Text(_body, row.CornerWord, new Vector2(x + 584, y + 50), 34, (row.Glyph == GlyphKind.Named ? Tokens.Ink : Tokens.Muted).WithAlpha(alpha), 240, HorizontalAlignment.Left);
+            Text(_body, row.CornerWord, new Vector2(x + 584, y + 50), 34, (row.Glyph == GlyphKind.Named ? Tokens.Ink : Tokens.Muted).WithAlpha(alpha * full), 240, HorizontalAlignment.Left);
             var shownScore = reduced || !a.Fresh ? row.Score : (int)Mathf.Round(row.Score * FieldMapPainter.Ease(Mathf.Clamp((age - 200) / 900f, 0f, 1f)));
-            Text(_data, shownScore.ToString(Inv), new Vector2(TableRight - 440, y + 54), 50, Tokens.Ink.WithAlpha(alpha), 220, HorizontalAlignment.Right);
-            Text(_data, string.Create(Inv, $"{row.EdgeMs} ms"), new Vector2(TableRight - 200, y + 50), 32, Tokens.Muted.WithAlpha(alpha), 200, HorizontalAlignment.Right);
+            Text(_data, shownScore.ToString(Inv), new Vector2(scoreRight - 220, y + 54), (int)Mathf.Lerp(50, 44, sk), Tokens.Ink.WithAlpha(alpha), 220, HorizontalAlignment.Right);
+            Text(_data, string.Create(Inv, $"{row.EdgeMs} ms"), new Vector2(TableRight - 200, y + 50), 32, Tokens.Muted.WithAlpha(alpha * full), 200, HorizontalAlignment.Right);
         }
 
         if (_outsideTop is not null && now - _outsideAtMs < HighlightMs)
         {
             var fade = Mathf.Clamp(1f - ((now - _outsideAtMs - (HighlightMs - 1500)) / 1500f), 0f, 1f);
-            Text(_data, "just in   " + _outsideTop, new Vector2(TableLeft, RowTop + (10 * RowH) + 52), 32, Tokens.Ink.WithAlpha(fade), TableRight - TableLeft, HorizontalAlignment.Left);
+            Text(_data, "just in   " + _outsideTop, new Vector2(TableLeft, RowTop + (10 * RowH) + 52), 32, Tokens.Ink.WithAlpha(fade), right - TableLeft, HorizontalAlignment.Left);
         }
     }
 
@@ -423,7 +448,7 @@ public partial class LeaderboardView : Node2D
             {
                 Text(_body, "Nobody. You're next:", new Vector2(PanelLeft, 566), 40, Tokens.Ink, w, HorizontalAlignment.Left);
                 Text(_body, "click the other screen to start.", new Vector2(PanelLeft, 614), 32, Tokens.Muted, w, HorizontalAlignment.Left);
-                DrawRoom(w, 652, compact: false);
+                DrawRoom(w, 636, compact: false);
             }
             DrawLegend(w);
         }
@@ -441,20 +466,12 @@ public partial class LeaderboardView : Node2D
         }
         Text(_body, who, new Vector2(PanelLeft + 176, 494), 30, Tokens.Ink, room, HorizontalAlignment.Right);
         var area = PanelMapArea(w);
-        var age = now - _feed.JustInAtMs;
-        var t = reduced || age < CardInMs ? float.MaxValue : age - CardInMs;
-        if (reduced || age < CardInMs || age >= CardOutMs + CardMoveMs)
-        {
-            DrawRect(area, Tokens.Bg);
-            justIn.Draw(this, area, t, _data, 1f, showNumerals: false);
-            DrawRect(area, Tokens.Rule, false, 2f);
-        }
-        else
-        {
-            DrawRect(area, Tokens.Rule.WithAlpha(0.5f), false, 2f); // the card is out; it settles back into this frame
-        }
+        // the stage has folded back into this frame: the settled map stays here for the rest of the JUST IN time
+        DrawRect(area, Tokens.Bg);
+        justIn.Draw(this, area, float.MaxValue, _data, 1f, showNumerals: false);
+        DrawRect(area, Tokens.Rule, false, 2f);
         var named = justIn.Result.Finding.Kind == FindingKind.Named;
-        var lineAlpha = reduced ? 1f : Mathf.Clamp((t - justIn.BloomEndMs) / 400f, 0f, 1f);
+        var lineAlpha = 1f;
         Text(_body, _feed.JustInLine ?? "", new Vector2(PanelLeft, area.End.Y + 52), 32, (named ? Tokens.Alert : Tokens.Ink).WithAlpha(lineAlpha), w - 24, HorizontalAlignment.Left);
         Text(_body, "amber = caught  ·  ring = missed", new Vector2(PanelLeft, area.End.Y + 96), 28, Tokens.Muted, w - 24, HorizontalAlignment.Left);
         }
@@ -482,55 +499,134 @@ public partial class LeaderboardView : Node2D
         DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * frac, bar.Size.Y)), Tokens.Ink.WithAlpha(0.8f));
         var secs = (int)(live.CursorMs / 1000);
         Text(_data, string.Create(Inv, $"0:{secs:00} of 1:00  ·  {caught} caught"), new Vector2(PanelLeft, area.End.Y + 64), 30, Tokens.Ink, w - 24, HorizontalAlignment.Left);
-        Text(_body, "painted 10 s late, so it can't help the player", new Vector2(PanelLeft, area.End.Y + 104), 26, Tokens.Muted, w - 24, HorizontalAlignment.Left);
+        Text(_body, "painted 10 s late: not live feedback", new Vector2(PanelLeft, area.End.Y + 104), 26, Tokens.Muted, w - 24, HorizontalAlignment.Left);
     }
 
     private static Rect2 PanelMapArea(float w) => new(PanelLeft, 520, w - 24, (w - 24) * 9f / 16f);
 
     /// <summary>
-    /// The board's hero moment: ~1 s after a save (once the row has landed) the run's Field Map comes in as a card over
-    /// the right two-thirds, blooms spot by spot with its ms numerals and red bracket, holds with the finding sentence,
-    /// then shrinks into the JUST IN frame of the panel. Reduced motion skips it (the panel shows the settled map).
+    /// When the stage opens: a run is on (countdown or play), its map is painting 10 s behind, or a just-saved map is
+    /// holding. Otherwise the full table and the panel (beat this, the room today) own the screen.
     /// </summary>
-    private void DrawCard(long now, bool reduced)
+    private bool StageWanted(long now)
     {
+        var live = _feed!.LiveNow;
+        var playing = _feed.State is SessionState.Countdown or SessionState.Playing;
+        if (live.Mode == LiveMode.Painting && _feed.LiveRunOf(live.RunId) is not null)
+        {
+            return true;
+        }
+        if (_feed.JustIn is not null && now - _feed.JustInAtMs < CardOutMs && (live.Mode == LiveMode.Holding || !playing))
+        {
+            return true;
+        }
+        return playing;
+    }
+
+    /// <summary>
+    /// The booth stage: one big printout the queue reads from three metres. NOW PLAYING shows the empty chart and when
+    /// the paint starts; LIVE paints the run's catches exactly 10 s behind (never feedback for the player); JUST IN
+    /// completes the same map with its ms numerals, the red-ink verdict and the counted sentence, holds, then folds
+    /// back into the panel. It opens out of the panel and closes into it (the map lerps to the panel's frame).
+    /// </summary>
+    private void DrawStage(long now, bool reduced, float sk)
+    {
+        var plate = LerpRect(PanelPlate, StagePlate, sk);
+        var map = LerpRect(PanelMapArea(PanelRight - PanelLeft), StageMap, sk);
+        var fill = Mathf.Clamp(sk * 3f, 0f, 1f);
+        DrawRect(plate, Tokens.Bg.WithAlpha(fill));
+        DrawRect(plate, Tokens.Rule.WithAlpha(fill), false, 2f);
+        var ta = Mathf.Clamp((sk - 0.55f) / 0.45f, 0f, 1f); // words only once the stage is mostly open
+        var hx = plate.Position.X + 36;
+        var hw = plate.Size.X - 72;
+        var hy = plate.Position.Y + 54;
+        var live = _feed!.LiveNow;
+        var liveRun = _feed.LiveRunOf(live.RunId);
         var justIn = _feed.JustIn;
-        var state = _feed.State;
-        if (reduced || justIn is null || _feed.LiveNow.Mode == LiveMode.Painting || (_feed.LiveNow.Mode == LiveMode.Idle && state is SessionState.Countdown or SessionState.Playing))
+        var playing = _feed.State is SessionState.Countdown or SessionState.Playing;
+        DrawRect(map, Tokens.Bg);
+        if (live.Mode == LiveMode.Painting && liveRun is not null)
         {
-            return;
+            var tag = _display.GetStringSize("LIVE", HorizontalAlignment.Left, -1, 52).X;
+            Text(_display, "LIVE", new Vector2(hx, hy), 52, Tokens.Ink.WithAlpha(ta), 200, HorizontalAlignment.Left);
+            var blink = reduced ? 1f : 0.45f + (0.55f * Mathf.Abs(Mathf.Sin(now / 420f)));
+            DrawCircle(new Vector2(hx + tag + 22, hy - 18), 10f, Tokens.Ink.WithAlpha(blink * ta)); // ink, not red: red ink is reserved for findings
+            Text(_data, "10 S BEHIND THE RUN", new Vector2(hx + tag + 46, hy - 4), 28, Tokens.Muted.WithAlpha(ta), 420, HorizontalAlignment.Left);
+            Text(_body, liveRun.Callsign, new Vector2(hx, hy - 2), Fit(_body, liveRun.Callsign, hw - tag - 480, 40, 28), Tokens.Ink.WithAlpha(ta), hw, HorizontalAlignment.Right);
+            var caught = FieldMapPainter.DrawLive(this, map, liveRun.Catches, live.CursorMs, reduced);
+            DrawRect(map, Tokens.Rule, false, 2f);
+            var frac = Mathf.Clamp(live.CursorMs / (float)Constants.RunLengthMs, 0f, 1f);
+            var bar = new Rect2(map.Position.X, map.End.Y + 18, map.Size.X, 10);
+            DrawRect(bar, Tokens.Rule);
+            DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * frac, bar.Size.Y)), Tokens.Ink.WithAlpha(0.8f));
+            var secs = (int)(live.CursorMs / 1000);
+            Text(_data, string.Create(Inv, $"0:{secs:00} of 1:00  ·  {caught} caught"), new Vector2(map.Position.X, map.End.Y + 70), 34, Tokens.Ink.WithAlpha(ta), map.Size.X, HorizontalAlignment.Left);
+            Text(_body, "10 s late: not live feedback", new Vector2(map.Position.X, map.End.Y + 68), 28, Tokens.Muted.WithAlpha(ta), map.Size.X, HorizontalAlignment.Right);
+            LiveKey(map, ta);
         }
-        var age = now - _feed.JustInAtMs;
-        if (age < CardInMs || age >= CardOutMs + CardMoveMs)
+        else if (justIn is not null && now - _feed.JustInAtMs < JustInMs && (live.Mode == LiveMode.Holding || !playing))
         {
-            return;
+            // the same map completes: misses resolve, ms numerals print, the verdict lands (the painter's own settle)
+            var age = now - _feed.JustInAtMs;
+            var words = sk > 0.6f;
+            Text(_display, "JUST IN", new Vector2(hx, hy), 52, Tokens.Ink.WithAlpha(ta), 240, HorizontalAlignment.Left);
+            var score = justIn.Result.Score.ToString(Inv);
+            var sw = _data.GetStringSize(score, HorizontalAlignment.Left, -1, 64).X;
+            var head = _feed.Callsign + (_justInRank is { } rk ? "  ·  " + rk + " today" : "");
+            Text(_body, head, new Vector2(hx + 230, hy - 2), Fit(_body, head, hw - 230 - sw - 40, 40, 28), Tokens.Ink.WithAlpha(ta), hw - 230 - sw - 40, HorizontalAlignment.Left);
+            Text(_data, score, new Vector2(hx, hy + 2), 64, Tokens.Ink.WithAlpha(ta), hw, HorizontalAlignment.Right);
+            justIn.Draw(this, map, reduced ? float.MaxValue : justIn.BloomEndMs + age, _data, 1f, showNumerals: words, display: words ? _display : null, legendSize: 26);
+            DrawRect(map, Tokens.Rule, false, 2f);
+            var lineAlpha = ta * (reduced ? 1f : Mathf.Clamp((age - 250) / 400f, 0f, 1f));
+            var sentence = justIn.Result.Finding.Sentence() + ".";
+            var one = _body.GetStringSize(sentence, HorizontalAlignment.Left, -1, 32).X;
+            var wrap = one <= map.Size.X ? map.Size.X : Mathf.Min(map.Size.X, (one * 0.5f) + 60f); // two balanced lines, never one orphan word
+            DrawMultilineString(_body, new Vector2(map.Position.X, map.End.Y + 50), sentence, HorizontalAlignment.Left, wrap, 32, 2, Tokens.Ink.WithAlpha(lineAlpha));
         }
-        var big = new Rect2(664, 214, 1168, 657); // 16:9; the plate lands on the panel's right margin and above the footer rule
-        var small = PanelMapArea(PanelRight - PanelLeft);
-        var inK = FieldMapPainter.Ease(Mathf.Clamp((age - CardInMs) / 450f, 0f, 1f));
-        var outK = FieldMapPainter.Ease(Mathf.Clamp((age - CardOutMs) / (float)CardMoveMs, 0f, 1f));
-        var mapArea = new Rect2(big.Position.Lerp(small.Position, outK), big.Size.Lerp(small.Size, outK));
-        mapArea.Position += new Vector2(0, (1f - inK) * 20f); // rises into place; never past the panel's right margin
-        var alpha = inK;
-        var plate = new Rect2(mapArea.Position - new Vector2(24, 76 * (1f - outK)), mapArea.Size + new Vector2(48, (76 + 110) * (1f - outK)));
-        // dim the table behind the hero card so it reads as one moment (and no half-covered column header peeks out)
-        DrawRect(new Rect2(0, 140, 1920, 862), Tokens.Bg.WithAlpha(0.82f * alpha * (1f - outK)));
-        DrawRect(plate, Tokens.Bg); // opaque from the first frame: no double exposure while the content fades in
-        DrawRect(plate, Tokens.Muted.WithAlpha(0.9f * alpha * (1f - outK)), false, 2f);
-        var t = age - CardInMs;
-        justIn.Draw(this, mapArea, t, _data, alpha, showNumerals: outK < 0.5f, display: outK < 0.5f ? _display : null);
-        if (outK > 0f)
+        else if (playing)
         {
-            return;
+            // the empty chart waiting for the run: who is playing, and when the paint starts (no live score: the map
+            // stays a surprise for the player until their run ends)
+            Text(_display, "NOW PLAYING", new Vector2(hx, hy), 52, Tokens.Muted.WithAlpha(ta), 400, HorizontalAlignment.Left);
+            var pulse = reduced ? 1f : 0.55f + (0.45f * Mathf.Sin(now / 260f));
+            var nw = _display.GetStringSize("NOW PLAYING", HorizontalAlignment.Left, -1, 52).X;
+            DrawCircle(new Vector2(hx + nw + 24, hy - 18), 10f, Tokens.Ink.WithAlpha(pulse * ta));
+            Text(_body, _feed.Callsign, new Vector2(hx, hy - 2), Fit(_body, _feed.Callsign, hw - nw - 80, 40, 28), Tokens.Ink.WithAlpha(ta), hw, HorizontalAlignment.Right);
+            FieldMapPainter.DrawLive(this, map, [], 0, reduced);
+            DrawRect(map, Tokens.Rule, false, 2f);
+            var startsIn = _feed.LiveStartsInMs;
+            var big = startsIn > 0 ? string.Create(Inv, $"LIVE MAP IN {Mathf.CeilToInt(startsIn / 1000f)} S") : "LIVE MAP STARTING";
+            var cy = map.Position.Y + (map.Size.Y * 0.5f);
+            DrawRect(new Rect2(map.Position.X + (map.Size.X * 0.22f), cy - 62, map.Size.X * 0.56f, 112), Tokens.Bg.WithAlpha(0.94f));
+            Text(_display, big, new Vector2(map.Position.X, cy + 4), 64, Tokens.Ink.WithAlpha(ta), map.Size.X);
+            Text(_body, "then it paints every catch, always 10 s behind the run", new Vector2(map.Position.X, cy + 40), 28, Tokens.Muted.WithAlpha(ta), map.Size.X);
+            var elapsed = _feed.State == SessionState.Countdown ? 0 : _feed.PlayMs;
+            var frac = Mathf.Clamp(elapsed / (float)Constants.RunLengthMs, 0f, 1f);
+            var bar = new Rect2(map.Position.X, map.End.Y + 18, map.Size.X, 10);
+            DrawRect(bar, Tokens.Rule);
+            DrawRect(new Rect2(bar.Position, new Vector2(bar.Size.X * frac, bar.Size.Y)), Tokens.Muted.WithAlpha(0.8f)); // the run itself; the paint bar (ink) follows 10 s later
+            Text(_data, _feed.State == SessionState.Countdown ? "starting" : string.Create(Inv, $"0:{elapsed / 1000:00} of 1:00 into the run"), new Vector2(map.Position.X, map.End.Y + 70), 34, Tokens.Ink.WithAlpha(ta), map.Size.X, HorizontalAlignment.Left);
         }
-        var head = _feed.Callsign + (_justInRank is { } rk ? "  ·  " + rk + " today" : "");
-        Text(_display, "JUST IN", new Vector2(plate.Position.X + 24, plate.Position.Y + 56), 48, Tokens.Ink.WithAlpha(alpha), 260, HorizontalAlignment.Left);
-        Text(_body, head, new Vector2(plate.Position.X + 220, plate.Position.Y + 54), 38, Tokens.Ink.WithAlpha(alpha), plate.Size.X - 260, HorizontalAlignment.Left);
-        Text(_data, justIn.Result.Score.ToString(Inv), new Vector2(plate.Position.X, plate.Position.Y + 58), 56, Tokens.Ink.WithAlpha(alpha), plate.Size.X - 24, HorizontalAlignment.Right);
-        var lineAlpha = alpha * Mathf.Clamp((t - justIn.BloomEndMs) / 400f, 0f, 1f);
-        var sentence = justIn.Result.Finding.Sentence();
-        // the red verdict is the map's headline; the counted sentence explains it in ink, clear of the plate border
-        DrawMultilineString(_body, new Vector2(plate.Position.X + 24, mapArea.End.Y + 44), sentence + ".", HorizontalAlignment.Left, plate.Size.X - 48, 32, 2, Tokens.Ink.WithAlpha(lineAlpha));
+    }
+
+    /// <summary>The live map's key, inside its top-left corner on plain ground: what amber and a grey ring mean here.</summary>
+    private void LiveKey(Rect2 map, float alpha)
+    {
+        var at = map.Position + new Vector2(18, 18);
+        DrawRect(new Rect2(at, new Vector2(330, 84)), Tokens.Bg.WithAlpha(0.92f * alpha));
+        DrawCircle(at + new Vector2(16, 24), 10f, Tokens.After.WithAlpha(alpha), true, -1, true);
+        Text(_body, "caught so far", new Vector2(at.X + 40, at.Y + 34), 28, Tokens.Ink.WithAlpha(alpha), 290, HorizontalAlignment.Left);
+        DrawCircle(at + new Vector2(16, 62), 10f, Tokens.Before.WithAlpha(0.8f * alpha), false, 2f, true);
+        Text(_body, "not caught yet", new Vector2(at.X + 40, at.Y + 72), 28, Tokens.Muted.WithAlpha(alpha), 290, HorizontalAlignment.Left);
+    }
+
+    private static Rect2 LerpRect(Rect2 a, Rect2 b, float k) => new(a.Position.Lerp(b.Position, k), a.Size.Lerp(b.Size, k));
+
+    /// <summary>The largest size (down to <paramref name="min"/>) at which <paramref name="text"/> fits <paramref name="width"/>.</summary>
+    private static int Fit(Font font, string text, float width, int size, int min)
+    {
+        var w = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+        return w <= width || w <= 0 ? size : Math.Max(min, (int)(size * width / w));
     }
 
     /// <summary>
@@ -547,6 +643,8 @@ public partial class LeaderboardView : Node2D
         var r = compact ? 44f : 56f;
         var c = new Vector2(PanelLeft + r + 4, top + (compact ? 70 : 132));
         var max = Math.Max(1, room.NamedPerCorner.Max());
+        // a faint full-size ring: each wedge reads as filled to its share of runs, not as a broken pie
+        DrawArc(c, r, 0f, Mathf.Tau, 72, Tokens.Rule, 2f, true);
         const float gap = 0.09f;
         for (var q = 0; q < 4; q++)
         {
@@ -574,7 +672,7 @@ public partial class LeaderboardView : Node2D
         {
             var word = Geometry.CornerName(corner);
             Text(_body, compact ? "room today: " + word : word, new Vector2(x, y0), compact ? 34 : 46, Tokens.Alert, tw, HorizontalAlignment.Left);
-            Text(_body, string.Create(Inv, $"least-noticed in {room.TopCount} of {runs}"), new Vector2(x, y0 + (compact ? 38 : 40)), compact ? 26 : 30, Tokens.Ink, tw, HorizontalAlignment.Left);
+            Text(_body, string.Create(Inv, $"least-noticed in {room.TopCount} of {runs}"), new Vector2(x, y0 + (compact ? 38 : 40)), compact ? 28 : 30, Tokens.Ink, tw, HorizontalAlignment.Left);
             if (!compact && room.CatchRate[(int)corner] is { } there && room.RateElsewhere(corner) is { } elsewhere)
             {
                 var rates = string.Create(Inv, $"caught there {there * 100:0}%, elsewhere {elsewhere * 100:0}%");
@@ -582,13 +680,13 @@ public partial class LeaderboardView : Node2D
                 {
                     rates = string.Create(Inv, $"{there * 100:0}% there, {elsewhere * 100:0}% elsewhere");
                 }
-                Text(_body, rates, new Vector2(x, y0 + 72), 26, Tokens.Muted, tw, HorizontalAlignment.Left);
+                Text(_body, rates, new Vector2(x, y0 + 72), 28, Tokens.Muted, tw, HorizontalAlignment.Left);
             }
         }
         else
         {
             Text(_body, compact ? "room today: no single corner" : "no single corner yet", new Vector2(x, y0), compact ? 34 : 40, Tokens.Ink, tw, HorizontalAlignment.Left);
-            Text(_body, string.Create(Inv, $"across {runs} today"), new Vector2(x, y0 + (compact ? 38 : 40)), compact ? 26 : 30, Tokens.Muted, tw, HorizontalAlignment.Left);
+            Text(_body, string.Create(Inv, $"across {runs} today"), new Vector2(x, y0 + (compact ? 38 : 40)), compact ? 28 : 30, Tokens.Muted, tw, HorizontalAlignment.Left);
         }
     }
 

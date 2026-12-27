@@ -1,0 +1,4 @@
+commit f61b572 (src/ last changed here: src/Glance.Soak only) · 2026-12-24T15:35Z · dotnet build glance.sln -warnaserror --no-incremental, then dotnet test --no-build
+    0 Warning(s)
+    0 Error(s)
+Passed!  - Failed:     0, Passed:   238, Skipped:     0, Total:   238, Duration: 2 s - Glance.Core.Tests.dll (net10.0)

@@ -1,0 +1,6 @@
+second-screen check 2026-12-24T13:36:54Z commit=3fb7aa1
+PASS --single: BOARD mode=single-screen screens=2 (F2 toggles it between runs)|
+PASS --second-screen 7: BOARD second screen 7 not present (screens=2): single-screen mode|BOARD mode=single-screen screens=2 (F2 toggles it between runs)|
+PASS --second-screen 1: BOARD mode=second-window screen=1 of 2 native_id=1 embedded=False unfocusable=True|
+PASS (no flag, auto): BOARD mode=second-window screen=1 of 2 native_id=1 embedded=False unfocusable=True|
+PASS F2 single-screen toggle: KEYS PASS F1_overlay=ok CtrlShift1_overlay_off=ok F6_reduced_motion=ok F5_mute=ok CtrlShift5_unmute=ok F4_csv=ok F3_once_keeps_day=ok F3_twice_archives=ok F2_toggles_board=ok csv_before=1
