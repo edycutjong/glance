@@ -1,0 +1,23 @@
+# Release exports, each played on its own system by GitHub Actions
+# run https://github.com/edycutjong/glance/actions/runs/52068704864 (pull request 4), branch commit 4e9c99a, 2026-12-27 UTC. Script: scripts/run-export.sh
+# Runners: Ubuntu (GitHub-hosted), Windows Server 2025 (10.0.26100), macOS 26.7.3 (Apple silicon). Virtual machines, headless: no display, no sound, no person, no second monitor.
+# DOTNET_ROOT was unset, but these runner images carry a .NET SDK. The zips came from CI, not from a browser download, so Gatekeeper and SmartScreen were not exercised.
+Stage 4 · Play it (macOS)  RUN seed=20261226 score=487 stamp=None det=0.3014 fix=0.8303 fa=0 ring_losses=2 edge_ms=172 caught=25/36 finding="Even field this run: no corner stood out (every corner caught 3 to 7 of 8 flares)" minimap=3/4
+Stage 4 · Play it (macOS)  BOT MATCH session=1
+Stage 4 · Play it (macOS)  LOOP PASS sessions=1 mismatches=0 back_in_attract=true live_run=False
+Stage 4 · Play it (macOS)  run-export: PASS on Darwin arm64: 1 bot session, score=487, BOT MATCH, LOOP PASS (headless, no person, no display)
+Stage 4 · Play it (Linux)  RUN seed=20261226 score=487 stamp=None det=0.3014 fix=0.8303 fa=0 ring_losses=2 edge_ms=172 caught=25/36 finding="Even field this run: no corner stood out (every corner caught 3 to 7 of 8 flares)" minimap=3/4
+Stage 4 · Play it (Linux)  BOT MATCH session=1
+Stage 4 · Play it (Linux)  LOOP PASS sessions=1 mismatches=0 back_in_attract=true live_run=False
+Stage 4 · Play it (Linux)  run-export: PASS on Linux x86_64: 1 bot session, score=487, BOT MATCH, LOOP PASS (headless, no person, no display)
+Stage 5 · Performance  H1 M1 managed heap (amended: net of the board's own entries, thresholds unchanged) PASS — net slope -151.4 B/session (limit 1,024), net growth sessions 100→1000 -129.6 KB (limit 5,120); 
+Stage 5 · Performance  H1 M2 resident set FAIL — RSS(100)=61.4 MB, RSS(1000)=68.2 MB (ratio 1.112, limit 1.10; growth 6.9 MB, limit 50)
+Stage 5 · Performance  H1 M9 errors (H1 part) PASS — 0 exceptions in 1 pass over every session
+Stage 5 · Performance  H1 M7 leaderboard integrity PASS — 942 entries == 942 non-aborted sessions; 0 unparseable lines; 0 duplicate run ids; 0 recorded runs missing; 942 traces for 942 entries; top 10 (live store, freshly reopened store, snapshot.json) all equal an independent recomputation from the raw lines: True; snapshot count 942/894 ranked == recomputed 942/894; reopen recovery: RecoveryReport { TruncatedLines = 0, GarbageLines = 0, WrongVersionLines = 0, DuplicateIds = 0, OrphanTraces = 0, MissingTraces = 0 }
+Stage 5 · Performance  H1 M10 determinism PASS — 50 sampled entries re-simulated from seed + click times + ring samples only; score, dbest_ms, edge speed, corner, false alarms, ring losses and rank flag reproduce exactly for 50/50
+Stage 5 · Performance  H1 M11 ranked integrity PASS — 0 unranked entries in the ranked list; clicker/rhythm-clicker runs unranked 47/47 (100.0%, bar 95%); info: noisy runs ranked 25/26
+Stage 5 · Performance  H1 verdict: FAIL
+Stage 4 · Play it (Windows)  RUN seed=20261226 score=487 stamp=None det=0.3014 fix=0.8303 fa=0 ring_losses=2 edge_ms=172 caught=25/36 finding="Even field this run: no corner stood out (every corner caught 3 to 7 of 8 flares)" minimap=3/4
+Stage 4 · Play it (Windows)  BOT MATCH session=1
+Stage 4 · Play it (Windows)  LOOP PASS sessions=1 mismatches=0 back_in_attract=true live_run=False
+Stage 4 · Play it (Windows)  run-export: PASS on MINGW64_NT-10.0-26100 x86_64: 1 bot session, score=487, BOT MATCH, LOOP PASS (headless, no person, no display)

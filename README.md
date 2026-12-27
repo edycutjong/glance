@@ -6,13 +6,19 @@
 
   <br/>
 
-  [![Cloud9 x JetBrains](https://img.shields.io/badge/Devpost-Cloud9_x_JetBrains-8b5cf6?style=for-the-badge)](https://cloud9.devpost.com/)
+  [![Download](https://img.shields.io/badge/🎮_Download-macOS_·_Windows_·_Linux-ffb020?style=for-the-badge)](https://github.com/edycutjong/glance/releases/latest)
+  [![Booth page](https://img.shields.io/badge/👁️_Try_the_edge-in_your_browser-06b6d4?style=for-the-badge)](https://edycutjong.github.io/glance/#try)
+  [![Architecture](https://img.shields.io/badge/🏗️_Architecture-as_built-8b5cf6?style=for-the-badge)](https://edycutjong.github.io/glance/architecture.html)
+  [![Cloud9 x JetBrains](https://img.shields.io/badge/Devpost-Sky's_the_Limit_2026-003e54?style=for-the-badge)](https://cloud9.devpost.com/)
 
   <br/>
 
   ![Godot](https://img.shields.io/badge/Godot_4.8_.NET-478CBF?style=flat&logo=godotengine&logoColor=white)
   ![C#](https://img.shields.io/badge/C%23_/_.NET_10-512BD4?style=flat&logo=dotnet&logoColor=white)
-  ![Tests](https://img.shields.io/badge/tests-238_pass_%28local%29-brightgreen?style=flat)
+  [![CI](https://github.com/edycutjong/glance/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/edycutjong/glance/actions/workflows/ci.yml)
+  [![CodeQL](https://github.com/edycutjong/glance/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/edycutjong/glance/actions/workflows/codeql.yml)
+  [![Release](https://img.shields.io/github/v/release/edycutjong/glance?sort=semver)](https://github.com/edycutjong/glance/releases/latest)
+  [![Tests](https://img.shields.io/badge/tests-238_pass-brightgreen?style=flat)](bench/tests-p6.txt)
   [![Offline](https://img.shields.io/badge/offline-capable-informational?style=flat)](bench/offline-proof.txt)
   [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
@@ -46,7 +52,7 @@ A 60-second awareness game. Keep your cursor in a drifting ring, click when ambe
 
 ## 🏗️ Architecture & Tech Stack
 <p align="center">
-  <a href="docs/architecture.png"><img src="docs/architecture.png" alt="GLANCE architecture as built: one Godot process, two windows, no network. Clicks enter GameView, the Session and Run core score them, LeaderboardStore saves with fsync, LeaderboardView on monitor 2 reads the same store. Numbers are in bench/." width="100%"></a>
+  <a href="https://edycutjong.github.io/glance/architecture.html"><img src="docs/architecture.png" alt="GLANCE architecture as built: one Godot process, two windows, no network. Clicks enter GameView, the Session and Run core score them, LeaderboardStore saves with fsync, LeaderboardView on monitor 2 reads the same store. Numbers are in bench/." width="100%"></a>
 </p>
 
 - **The core decides, the shell draws.** Run rules, scoring and the corner finding live in `src/Glance.Core` (no engine, no network, time is passed in); the Godot shell reads the mouse (including the in-ring test), timestamps clicks, picks the seed, saves and draws. So a seeded bot can drive the real scene headless, and its score must equal the same bot run played on the core (`bench/loop-p1f.txt`: 10 of 10 match).
@@ -54,7 +60,7 @@ A 60-second awareness game. Keep your cursor in a drifting ring, click when ambe
 - **Same inputs, same map.** Each finished run is saved with its inputs (seed, refresh rate, clicks, ring samples), and `Run.Replay` rebuilds the exact result from them; that is how the play screen's attract view redraws today's best human run, faintly, behind the title (before the day's first human run it shows an example map from the demo bot instead). All 50 sampled bot soak runs rebuilt exactly (`bench/soak-h1-summary.txt`, M10). The diagram's two maps are the demo bot run as played and as replayed from its serialized trace (`bench/replay-demo.txt`).
 - **Part-built by JetBrains Junie:** see [JetBrains Tools](#-jetbrains-tools).
 
-Click the diagram for full size. Its source page, [`docs/architecture.html`](docs/architecture.html), is self-contained (fonts embedded) and makes no network request; every number in it is a file in `bench/`.
+Click the diagram to open it as a page. That page, [`docs/architecture.html`](docs/architecture.html), is self-contained (fonts embedded) and makes no network request; every number in it is a file in `bench/`.
 
 | Layer | Technology |
 |---|---|
@@ -96,7 +102,7 @@ Each line names the file that holds the output; the proof files carry the commit
 | `--second-screen` / `--single` | the board mode each flag really picks, on this Mac (2 screens) | `bench/second-screen-check.txt`; re-run on `fc11832`: all 5 cases PASS, `bench/second-screen-check-p4b.txt` |
 | Offline | **On `fc11832` (the game's `src/` before the one-string change in `a79845a`): 150 `lsof` samples over a windowed two-window run of one seeded bot session, 0 with a non-loopback socket; the game also plays and saves 3 of 3 headless bot sessions inside an OS sandbox that denies all networking (OFFLINE PASS).** First run at `573de8e`: 146 samples, 0 non-loopback, sandbox 3 of 3. The Mac was online (wired network) during the sample: the proof is the socket table and the sandbox, not an unplugged run | `bench/offline-proof-p4b.txt`, `bench/offline-proof.txt` |
 | Crash safety (process kill) | **On `fc11832`: 12 × `kill -9` at random moments: 429 runs reported saved, 0 missing, 0 half-written lines, store reopens clean; watchdog 3 launches after 2 kills.** First run at `573de8e`: 259 saved, 0 missing. Also 50/50 kills at 7 named write stages (H4, at `cfe2e64`, not re-run). **Process kills only, not a power-cut test.** | `bench/persistence-p4b.txt`, `bench/persistence-p1f.txt`, `bench/crash-injection.txt` |
-| Release exports | macOS: the exported app (bundled .NET runtime) plays one bot session headless, and once windowed (score 487, LOOP PASS; the headless run is the BOT MATCH one), on a Mac that has the .NET SDK installed. Linux x86-64: one bot session, headless, inside an emulated Ubuntu 24.04 container. Windows: **exported, file layout checked, never run** **Re-exported and re-run on `fc11832`: the same three results (macOS headless + Linux emulated score 487, BOT MATCH, macOS windowed 487, LOOP PASS; Windows layout only).** | `bench/export-check.txt`, `bench/export-check-p4b.txt` |
+| Release exports | **27 Dec 2026, on GitHub Actions: the Linux, Windows and macOS exports each played one full bot session on their own system, score 487, BOT MATCH** (virtual machines, headless; [`bench/export-check-ci.txt`](bench/export-check-ci.txt)). Before that, on the build Mac: macOS: the exported app (bundled .NET runtime) plays one bot session headless, and once windowed (score 487, LOOP PASS; the headless run is the BOT MATCH one), on a Mac that has the .NET SDK installed. Linux x86-64: one bot session, headless, inside an emulated Ubuntu 24.04 container. Windows: exported, file layout checked. **Re-exported and re-run on `fc11832`: the same three results (macOS headless + Linux emulated score 487, BOT MATCH, macOS windowed 487, LOOP PASS; Windows layout only).** | `bench/export-check.txt`, `bench/export-check-p4b.txt` |
 | Attract-screen cost | `BestToday` (then read every attract frame; since `573de8e` the attract screen caches the day's best) went from 49.3 µs and 94 KB per call to 2.0 µs and 968 B at 1,000 entries | `bench/besttoday-p1f.txt` |
 
 ### How the b-roll was made
@@ -118,8 +124,8 @@ Verdicts: reset time, RSS, integrity, determinism, ranked integrity and error co
 2. **Keys were injected, not typed:** the operator-key check sends key events through Godot's input pipeline and checks game state (the F2 board flag, mute, reduced motion, the CSV file); a physical keyboard, what the screen actually shows after F2/F6, a CSV opened in a spreadsheet, and the OS close button were not checked.
 3. **`--booth` fullscreen was never run:** every display proof used `--windowed` or no display.
 4. **No outside playtest yet.** The outside playtests, the booth test with the Wi-Fi off, and a real second monitor at a real booth are still to be run by a human.
-5. **Windows and Linux builds were never run on real hardware** (Linux ran headless in an emulated container; Windows not at all).
-6. **The macOS app was only run on the machine that built it**, which has the .NET SDK installed; a clean Mac and Gatekeeper on a downloaded copy are untested.
+5. **On Windows and Linux only a bot has played it, headless.** CI plays each export on a GitHub virtual machine ([`bench/export-check-ci.txt`](bench/export-check-ci.txt)). No window, sound, mouse or second monitor was checked there, and no real booth PC was used.
+6. **A downloaded copy is untested.** The macOS app ran on the Mac that built it and, headless, on a GitHub macOS machine; both have a .NET SDK installed. Nobody has opened a downloaded copy past Gatekeeper or SmartScreen yet.
 7. **A long frame stall is smoothed, not measured.** The ring is sampled once per frame and the 60 Hz ticks that fell inside a stall are filled with the cursor position at the end of the stall (a 565 ms frame, the slowest in the soak, is about 34 of 3,600 ticks). Human input through a real mouse was never driven by the soak.
 8. M6 under load and M12 from frames (above). The soak drives the game through its session API, so OS mouse input and display sleep are untested by it.
 9. **Lower right shares its corner of the screen with the minimap box.** The minimap inset sits in the lower right of the play screen (its 4 spots belong to no corner and are not in the verdict), so lower right may not be a fair corner for a human eye, and every named-corner image here shows lower right because it comes from the bot built to miss it. The bots do not model that asymmetry: their even-field runs name each corner about equally often (335 · 339 · 325 · 338 named runs, LR · LL · UL · UR, `bench/finding-calibration.md`), and there are no human runs yet to test it.
@@ -128,7 +134,7 @@ Verdicts: reset time, RSS, integrity, determinism, ranked integrity and error co
 ## 🚀 Getting Started
 **Booth kit:** the one-page setup guide for a two-screen booth (downloads, setup, operator keys, what it measures) is [edycutjong.github.io/glance](https://edycutjong.github.io/glance/), built from [`docs/index.html`](docs/index.html). No install needed for a taste: its [**Try the edge**](https://edycutjong.github.io/glance/#try) button runs 4 flares in the browser (four flares, not the test; the game itself is a desktop build).
 
-1. **Get it running:** build from source ([below](#prerequisites-and-build)); the macOS / Windows / Linux exports come with the GitHub release when it is published (unsigned, see [Running an unsigned build](#running-an-unsigned-build)). The Windows build has never been run on real hardware: please tell us what you see.
+1. **Get it running:** build from source ([below](#prerequisites-and-build)); or download the macOS, Windows or Linux build from the [latest release](https://github.com/edycutjong/glance/releases/latest) (unsigned, see [Running an unsigned build](#running-an-unsigned-build)). On Windows and Linux only a bot has played it, headless, on a virtual machine: please tell us what you see.
 2. **Start:** double-click `GLANCE.app` / `GLANCE.exe` (or `godot --path src/Glance.Game`). An export starts as the fullscreen booth kiosk (that fullscreen path has not been run on a real display, see [Honest limits](#honest-limits-10)); for a first look start it from a terminal with `-- --windowed` (the fullscreen path is the default for an export; Godot hands the game only the arguments after `--`). `godot --path src/Glance.Game` opens windowed. Both show the attract screen. Click once to start; the whole game is the mouse.
 3. **One monitor:** after the day's first run the leaderboard shows on the same screen between runs by itself (**F2** hides or shows it; **Ctrl+Shift+2** on a Mac); with two monitors it opens on the second by itself (or add `-- --second-screen N`).
 4. **Play:** keep the cursor inside the drifting ring, click when amber flashes at the edge or in the minimap box (a flash you miss lowers the score a little and shows on the Field Map; a click when nothing flashed costs 40 points each, 5 or more withhold the score). The first 6 s are a warm-up: four 450 ms flares, one per corner (scored flares start at 150 ms), meant to teach the rule without text (not yet tried on a person); clicks there are free. 60 seconds, then the Field Map.
@@ -169,9 +175,20 @@ dotnet test glance.sln                       # 238 tests, output in bench/tests-
 scripts/loop.sh 3                            # full loop through the real Godot scene, output in bench/loop-p4.txt
 scripts/verify_ui_feedback.sh /tmp/ui        # every control's hover/press/click feedback, output in bench/ui-feedback.txt (the pixel check needs Python 3 with Pillow)
 ```
-**CI status:** CI (`.github/workflows/ci.yml`) last ran green on `4e61d81`. GitHub has not started a CI job since, because of a billing problem on the account (not a code failure), so there is no CI badge here and the final `src/` has local proof only: the outputs named above.
+**CI:** every push to `main` goes through six stages ([`ci.yml`](.github/workflows/ci.yml)):
 
-**Hardening files** (waiting on the same block): gitleaks over the full history and a NuGet vulnerability audit (`.github/workflows/security.yml`), CodeQL for C# (`codeql.yml`; on a private repo it needs GitHub code scanning, so it may only run once the repo is public), `.github/dependabot.yml`, [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and issue/PR templates. On a fresh clone (`bench/hardening-local.txt`): `dotnet build -warnaserror` 0 warnings / 0 errors, 238/238 tests, no vulnerable packages (`dotnet list package --vulnerable --include-transitive`), and `gitleaks detect --log-opts=--all` found no leaks in the full history (80 commits at that run; re-run over the full history on 27 Dec 2026: no leaks).
+| Stage | What must pass |
+|---|---|
+| 1 Quality | build with compiler, analyzer and style warnings as errors; 238 tests; ShellCheck |
+| 2 Security | gitleaks over the full history; no known-vulnerable NuGet package |
+| 3 Build | the macOS, Windows and Linux exports, from a checksum-verified Godot |
+| 4 Play | a seeded bot plays a full session in each export on its own system, and three from source, with the exact expected score |
+| 5 Performance | 1,000 simulated sessions (net heap, leaderboard integrity, exact replay); Lighthouse on the booth page |
+| 6 Deploy | the booth page to GitHub Pages, then a check that it answers |
+
+After all six pass, [`release.yml`](.github/workflows/release.yml) works out the semantic version from the commit subjects (`feat:` minor, `fix:` patch, `!` major) and publishes the builds that stage 4 played. **One limit fails there:** on GitHub's Linux machines resident memory grew 6.9 to 8.8 MB over 900 simulated sessions, a ratio of 1.11 to 1.14 against our limit of 1.10 (net heap passes; on the Mac the ratio was within the limit). CI shows it as a warning instead of hiding it.
+
+**Hardening:** CodeQL on the C#, Python, JavaScript and workflow files (`codeql.yml`), `.github/dependabot.yml`, [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and issue/PR templates. On a fresh clone (`bench/hardening-local.txt`): `dotnet build -warnaserror` 0 warnings / 0 errors, 238/238 tests, no vulnerable packages (`dotnet list package --vulnerable --include-transitive`), and `gitleaks detect --log-opts=--all` found no leaks in the full history (80 commits at that run; re-run over the full history on 27 Dec 2026: no leaks).
 
 ## 📁 Project Structure
 | Path | What |
