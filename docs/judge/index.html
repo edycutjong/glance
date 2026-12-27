@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLANCE for judges: 30 seconds, nothing to install</title>
+<meta name="description" content="GLANCE in 30 seconds for hackathon judges: what to click, what was measured, and the honest limits.">
+<meta name="theme-color" content="#0E100F">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://edycutjong.github.io/glance/judge/">
+<style>
+@font-face{font-family:"Big Shoulders Display";src:url("../fonts/big-shoulders-display.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url("../fonts/atkinson-hyperlegible-regular.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url("../fonts/atkinson-hyperlegible-bold.woff2") format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url("../fonts/ibm-plex-mono-regular.woff2") format("woff2");font-weight:400;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#0E100F;color:#ECE7D6;font:400 18px/1.6 "Atkinson Hyperlegible","Helvetica Neue",Arial,sans-serif}
+main,nav{max-width:860px;margin:0 auto;padding:0 24px}
+nav{padding-top:28px;display:flex;gap:24px;flex-wrap:wrap}
+main{padding-bottom:80px}
+h1,h2{font-family:"Big Shoulders Display","Arial Narrow",sans-serif;line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(44px,8vw,76px);margin:40px 0 16px}
+h2{font-size:34px;margin:52px 0 12px}
+.lead{font-size:22px;line-height:1.45}
+a{color:#FFB020;text-underline-offset:3px}
+a:hover{color:#ECE7D6}
+:focus-visible{outline:2px solid #ECE7D6;outline-offset:3px}
+li{margin:8px 0}
+code,pre{font-family:"IBM Plex Mono","SF Mono",Menlo,monospace;font-size:.86em}
+pre{background:#151816;border:1px solid #262A27;padding:18px;overflow-x:auto}
+.t{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:16px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:12px 16px 12px 0;border-bottom:1px solid #262A27}
+.cta{display:flex;gap:14px;flex-wrap:wrap;margin:28px 0 0}
+.btn{padding:14px 22px;border:2px solid #FFB020;background:#FFB020;color:#0E100F;font:700 22px/1 "Big Shoulders Display","Arial Narrow",sans-serif;text-decoration:none;transition:background .14s,color .14s,transform .14s}
+.btn:hover{background:#ECE7D6;border-color:#ECE7D6;color:#0E100F}
+.btn:active{transform:translateY(2px)}
+.quiet{background:transparent;color:#ECE7D6;border-color:#ECE7D6}
+</style>
+</head>
+<body>
+<nav aria-label="Site"><a href="../">Booth page</a><a href="../architecture.html">Architecture</a><a href="https://github.com/edycutjong/glance">Source on GitHub</a></nav>
+<main>
+<h1>For judges: GLANCE in 30 seconds</h1>
+<p class="lead"><strong>A 60-second booth game that maps what you notice at the edge of your screen, with a live leaderboard on a second monitor and no network.</strong></p>
+<p>Category 3, Event Mini Game.</p>
+<h2>30 seconds, nothing to install</h2>
+<ol><li>Open <strong><a href="https://edycutjong.github.io/glance/#try">Try the edge</a></strong> and press the button.</li><li>Keep your eyes on the ring. Click when amber flashes at the edge. Four flares, then you see which ones you caught.</li><li>Scroll down for the Field Map and the second screen from a full run.</li></ol>
+<p>This is a taste in the browser. The real game is a desktop build.</p>
+<p class="cta"><a class="btn" href="../#try">Try the edge</a> <a class="btn quiet" href="https://github.com/edycutjong/glance/releases/latest">Download the game</a></p>
+<h2>3 minutes, the real game</h2>
+<ol><li>Download the <a href="https://github.com/edycutjong/glance/releases/latest">latest release</a> for macOS, Windows or Linux and unzip it (on Windows, Extract All first). The builds are unsigned: <a href="https://github.com/edycutjong/glance/blob/main/README.md#running-an-unsigned-build">how to open them</a>.</li><li>Start it. It opens fullscreen; for a window, start it from a terminal with <code>-- --windowed</code>.</li><li>Click once. Keep the cursor in the ring for 60 seconds and click when amber flashes at the edge or in the minimap box.</li><li>Read your Field Map. With a second monitor, the leaderboard opens there by itself. Quit with <strong>Ctrl+Shift+Q</strong>.</li></ol>
+<h2>What we measured</h2>
+<p>Every session below was played by a seeded bot, not a person.</p>
+<div class="t" tabindex="0" role="region" aria-label="Measurements"><table><thead><tr><th scope="col">Claim</th><th scope="col">Result</th><th scope="col">Where</th></tr></thead><tbody><tr><td>The released builds play on their own systems</td><td>Linux, Windows and macOS: one full session each, score 487, equal to the core's own</td><td><a href="https://github.com/edycutjong/glance/blob/main/bench/export-check-ci.txt"><code>bench/export-check-ci.txt</code></a></td></tr><tr><td>It needs no network</td><td>0 of 150 samples with an outside connection; 3 of 3 sessions played with networking blocked</td><td><a href="https://github.com/edycutjong/glance/blob/main/bench/offline-proof-p4b.txt"><code>bench/offline-proof-p4b.txt</code></a></td></tr><tr><td>A crash does not lose saved runs</td><td>12 kills at random moments: 429 runs saved, 0 missing</td><td><a href="https://github.com/edycutjong/glance/blob/main/bench/persistence-p4b.txt"><code>bench/persistence-p4b.txt</code></a></td></tr><tr><td>It resets for the next player</td><td>0.51 ms at p95, slowest 79.98 ms, over 4.01 hours and 204 sessions (an earlier build)</td><td><a href="https://github.com/edycutjong/glance/blob/main/bench/soak-h3-summary.txt"><code>bench/soak-h3-summary.txt</code></a></td></tr><tr><td>It names a weak corner only when the counts support it</td><td>wrongly named in 5.57% of runs with no weak corner; correctly named in 72.6% for a bot built to miss it</td><td><a href="https://github.com/edycutjong/glance/blob/main/bench/finding-calibration.md"><code>bench/finding-calibration.md</code></a></td></tr></tbody></table></div>
+<p>Check it yourself, with the .NET 10 SDK or in <a href="https://codespaces.new/edycutjong/glance?quickstart=1">Codespaces</a>:</p>
+<pre tabindex="0"><code>git clone https://github.com/edycutjong/glance &amp;&amp; cd glance
+dotnet test glance.sln   # 238 tests
+dotnet run --project src/Glance.Soak -c Release -- --sessions 1000   # 1,000 bot sessions</code></pre>
+<h2>Honest limits</h2>
+<ul><li><strong>No outside person has played it yet</strong>, and it has not been run at a real booth.</li><li><strong>Frame time failed our own limit under load:</strong> 13.97 ms at p95 against 12 ms, on a Mac that was running other jobs.</li><li>Fullscreen on a real display, and opening a downloaded copy past Gatekeeper or SmartScreen, are untested.</li><li>It is a game, not a medical test. All ten limits: <a href="https://github.com/edycutjong/glance/blob/main/README.md#honest-limits-10">README</a>.</li></ul>
+<h2>JetBrains tools</h2>
+<p>Junie CLI did five bounded tasks. Its crash-safety tests found two real bugs in store code Junie itself had written. It also wrote the queue that drives the second screen, and its audit led to five fixes. Each task, and what we had to correct, is in <a href="https://github.com/edycutjong/glance/blob/main/docs/JUNIE-LOG.md"><code>docs/JUNIE-LOG.md</code></a>. The rest of the code was written with Claude Code, which is not a JetBrains tool. No Rider or Air session is claimed.</p>
+<p>Made with thanks for your time. Tell us which corner you notice least.</p>
+</main>
+</body>
+</html>

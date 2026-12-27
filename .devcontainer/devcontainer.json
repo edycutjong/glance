@@ -1,0 +1,10 @@
+{
+  "name": "glance",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:3.0.1-10.0-noble",
+  "postCreateCommand": "dotnet build glance.sln -nologo",
+  "postAttachCommand": "echo 'Tests: dotnet test glance.sln   |   1,000 bot sessions: dotnet run --project src/Glance.Soak -c Release -- --sessions 1000   |   The game window needs a desktop: use the release download.'",
+  "customizations": {
+    "vscode": { "extensions": ["ms-dotnettools.csharp", "github.vscode-github-actions"] },
+    "codespaces": { "openFiles": ["JUDGE.md", "README.md"] }
+  }
+}

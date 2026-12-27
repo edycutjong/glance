@@ -8,6 +8,7 @@
 
   [![Download](https://img.shields.io/badge/🎮_Download-macOS_·_Windows_·_Linux-ffb020?style=for-the-badge)](https://github.com/edycutjong/glance/releases/latest)
   [![Booth page](https://img.shields.io/badge/👁️_Try_the_edge-in_your_browser-06b6d4?style=for-the-badge)](https://edycutjong.github.io/glance/#try)
+  [![For judges](https://img.shields.io/badge/⏱️_For_judges-30_seconds-f59e0b?style=for-the-badge)](https://edycutjong.github.io/glance/judge/)
   [![Architecture](https://img.shields.io/badge/🏗️_Architecture-as_built-8b5cf6?style=for-the-badge)](https://edycutjong.github.io/glance/architecture.html)
   [![Cloud9 x JetBrains](https://img.shields.io/badge/Devpost-Sky's_the_Limit_2026-003e54?style=for-the-badge)](https://cloud9.devpost.com/)
 
@@ -21,6 +22,8 @@
   [![Tests](https://img.shields.io/badge/tests-238_pass-brightgreen?style=flat)](bench/tests-p6.txt)
   [![Offline](https://img.shields.io/badge/offline-capable-informational?style=flat)](bench/offline-proof.txt)
   [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
+
+  [![Open in GitHub Codespaces](https://img.shields.io/badge/Codespaces-run_the_tests-24292f?style=for-the-badge&logo=github)](https://codespaces.new/edycutjong/glance?quickstart=1)
 
 </div>
 
