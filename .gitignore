@@ -17,7 +17,7 @@ exports/
 *.zip
 *.tar.gz
 *.dmg
-# OS / editors (Rider .idea is committed only after a scrub, by the human)
+# OS / editors (Rider .idea is committed only after a scrub)
 .DS_Store
 Thumbs.db
 # secrets
@@ -34,7 +34,7 @@ Thumbs.db
 *.duckdb
 *.db
 glance-derived/
-# kitchen never enters the repo
+# private working files never enter the repo
 CLAUDE.md
 AGENTS.md
 .claude/
@@ -44,3 +44,5 @@ node_modules/
 # python bytecode (scripts/)
 __pycache__/
 *.pyc
+
+.lighthouseci/
