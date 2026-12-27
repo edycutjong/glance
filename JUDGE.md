@@ -2,11 +2,11 @@
 
 **A 60-second booth game that maps what you notice at the edge of your screen, with a live leaderboard on a second monitor and no network.**
 
-Category 3, Event Mini Game. The same page on the web: [edycutjong.github.io/glance/judge](https://edycutjong.github.io/glance/judge/).
+Category 3, Event Mini Game. The same page on the web: [glance.edycu.dev/judge](https://glance.edycu.dev/judge/).
 
 ## 30 seconds, nothing to install
 
-1. Open **[Try the edge](https://edycutjong.github.io/glance/#try)** and press the button.
+1. Open **[Try the edge](https://glance.edycu.dev/#try)** and press the button.
 2. Keep your eyes on the ring. Click when amber flashes at the edge. Four flares, then you see which ones you caught.
 3. Scroll down for the Field Map and the second screen from a full run.
 

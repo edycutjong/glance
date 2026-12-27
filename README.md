@@ -7,9 +7,9 @@
   <br/>
 
   [![Download](https://img.shields.io/badge/🎮_Download-macOS_·_Windows_·_Linux-ffb020?style=for-the-badge)](https://github.com/edycutjong/glance/releases/latest)
-  [![Booth page](https://img.shields.io/badge/👁️_Try_the_edge-in_your_browser-06b6d4?style=for-the-badge)](https://edycutjong.github.io/glance/#try)
-  [![For judges](https://img.shields.io/badge/⏱️_For_judges-30_seconds-f59e0b?style=for-the-badge)](https://edycutjong.github.io/glance/judge/)
-  [![Architecture](https://img.shields.io/badge/🏗️_Architecture-as_built-8b5cf6?style=for-the-badge)](https://edycutjong.github.io/glance/architecture.html)
+  [![Booth page](https://img.shields.io/badge/👁️_Try_the_edge-in_your_browser-06b6d4?style=for-the-badge)](https://glance.edycu.dev/#try)
+  [![For judges](https://img.shields.io/badge/⏱️_For_judges-30_seconds-f59e0b?style=for-the-badge)](https://glance.edycu.dev/judge/)
+  [![Architecture](https://img.shields.io/badge/🏗️_Architecture-as_built-8b5cf6?style=for-the-badge)](https://glance.edycu.dev/architecture.html)
   [![Cloud9 x JetBrains](https://img.shields.io/badge/Devpost-Sky's_the_Limit_2026-003e54?style=for-the-badge)](https://cloud9.devpost.com/)
 
   <br/>
@@ -55,7 +55,7 @@ A 60-second awareness game. Keep your cursor in a drifting ring, click when ambe
 
 ## 🏗️ Architecture & Tech Stack
 <p align="center">
-  <a href="https://edycutjong.github.io/glance/architecture.html"><img src="docs/architecture.png" alt="GLANCE architecture as built: one Godot process, two windows, no network. Clicks enter GameView, the Session and Run core score them, LeaderboardStore saves with fsync, LeaderboardView on monitor 2 reads the same store. Numbers are in bench/." width="100%"></a>
+  <a href="https://glance.edycu.dev/architecture.html"><img src="docs/architecture.png" alt="GLANCE architecture as built: one Godot process, two windows, no network. Clicks enter GameView, the Session and Run core score them, LeaderboardStore saves with fsync, LeaderboardView on monitor 2 reads the same store. Numbers are in bench/." width="100%"></a>
 </p>
 
 - **The core decides, the shell draws.** Run rules, scoring and the corner finding live in `src/Glance.Core` (no engine, no network, time is passed in); the Godot shell reads the mouse (including the in-ring test), timestamps clicks, picks the seed, saves and draws. So a seeded bot can drive the real scene headless, and its score must equal the same bot run played on the core (`bench/loop-p1f.txt`: 10 of 10 match).
@@ -135,7 +135,7 @@ Verdicts: reset time, RSS, integrity, determinism, ranked integrity and error co
 10. **Three booth paths were checked by hand once or not at all:** the board window not taking keyboard focus (set in code, not checked by hand); the "not saved" result screen after a failed save (not exercised by an automated run); a second launch on the same score folder saying "leaderboard unavailable" (checked by hand once with two processes; no test and no recorded output).
 
 ## 🚀 Getting Started
-**Booth kit:** the one-page setup guide for a two-screen booth (downloads, setup, operator keys, what it measures) is [edycutjong.github.io/glance](https://edycutjong.github.io/glance/), built from [`docs/index.html`](docs/index.html). No install needed for a taste: its [**Try the edge**](https://edycutjong.github.io/glance/#try) button runs 4 flares in the browser (four flares, not the test; the game itself is a desktop build).
+**Booth kit:** the one-page setup guide for a two-screen booth (downloads, setup, operator keys, what it measures) is [glance.edycu.dev](https://glance.edycu.dev/), built from [`docs/index.html`](docs/index.html). No install needed for a taste: its [**Try the edge**](https://glance.edycu.dev/#try) button runs 4 flares in the browser (four flares, not the test; the game itself is a desktop build).
 
 1. **Get it running:** build from source ([below](#prerequisites-and-build)); or download the macOS, Windows or Linux build from the [latest release](https://github.com/edycutjong/glance/releases/latest) (unsigned, see [Running an unsigned build](#running-an-unsigned-build)). On Windows and Linux only a bot has played it, headless, on a virtual machine: please tell us what you see.
 2. **Start:** double-click `GLANCE.app` / `GLANCE.exe` (or `godot --path src/Glance.Game`). An export starts as the fullscreen booth kiosk (that fullscreen path has not been run on a real display, see [Honest limits](#honest-limits-10)); for a first look start it from a terminal with `-- --windowed` (the fullscreen path is the default for an export; Godot hands the game only the arguments after `--`). `godot --path src/Glance.Game` opens windowed. Both show the attract screen. Click once to start; the whole game is the mouse.
