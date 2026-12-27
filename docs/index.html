@@ -285,7 +285,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
       <a class="btn" href="#setup">Set up a booth</a>
       <a class="btn btn-quiet" href="https://github.com/edycutjong/glance">Source on GitHub</a>
     </div>
-    <p class="fine">Unsigned builds for macOS, Windows and Linux (no developer certificate, not notarised). The Windows and Linux builds have never been run on real hardware, and no outside player has tried it yet: the details are in <a class="link-quiet" href="#proof">Proof</a>.</p>
+    <p class="fine">Unsigned builds for macOS, Windows and Linux (no developer certificate, not notarised). On Windows and Linux only a bot has played it, without a display, and no outside player has tried it yet: the details are in <a class="link-quiet" href="#proof">Proof</a>.</p>
     <div class="try" id="try">
       <button type="button" class="btn" id="try-go" aria-describedby="try-how">Try the edge · 4 flares</button>
       <p class="try-how" id="try-how">Opens a dark stage: keep your eyes on its centre ring. Four amber flares blink once each, one near each corner of this window: click the moment you see one (the space bar works too). Four flares, not the test.</p>
@@ -462,7 +462,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: 
     <div class="fail">
       <p><b>What failed or is untested</b></p>
       <p>Frame work failed under load: p95 13.97 ms against a 12 ms limit (p99 16.10 ms passes), measured while the Mac ran other jobs. The 4-hour soak ran before later fixes and was not re-run after the later one-line changes (the 1,000-session headless soak was, on <code>fc11832</code>, and passed: <a class="link-quiet" href="https://github.com/edycutjong/glance/blob/main/bench/soak-h2-p4b-summary.txt">bench/soak-h2-p4b-summary.txt</a>). Heap, object-count and CPU criteria pass only as amended after the first measured run (the original FAILs are printed beside them), and the 50 staged kills at named write stages ran on an earlier commit.</p>
-      <p>The Windows build was never run; Linux ran headless in an emulated container; the macOS app ran only on the machine that built it. No outside playtest yet. Full list: the README's <a class="link-quiet" href="https://github.com/edycutjong/glance#honest-limits-10">Honest limits</a>.</p>
+      <p>On Windows, Linux and a second macOS machine only a bot has played it, headless, on GitHub's virtual machines. No outside playtest yet. Full list: the README's <a class="link-quiet" href="https://github.com/edycutjong/glance#honest-limits-10">Honest limits</a>.</p>
     </div>
   </div>
 </section>

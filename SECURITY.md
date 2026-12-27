@@ -9,4 +9,4 @@ Use GitHub's private vulnerability reporting (Security tab → *Report a vulnera
 The game code in `src/`, the scripts in `scripts/`, and the CI workflows in `.github/`. Third-party fonts and the Godot engine are out of scope; report those upstream.
 
 ## Automated checks
-`security.yml` runs gitleaks over the full history and a NuGet vulnerability audit; `codeql.yml` runs CodeQL for C#; Dependabot watches NuGet and GitHub Actions.
+CI stage 2 (`ci.yml`) runs gitleaks over the full history and a NuGet vulnerability audit; `codeql.yml` runs CodeQL on the C#, Python, JavaScript and workflow files; Dependabot watches NuGet and GitHub Actions.

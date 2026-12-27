@@ -19,4 +19,4 @@ Status words: **RUN** = executed against the real Godot scene or the real export
 | 13 | The exported macOS app runs a bot session | RUN (headless and once windowed; this Mac only) | `scripts/verify_export.sh`: the exported app, with a reduced PATH and no DOTNET_ROOT, plays a bot session, score 487, BOT MATCH (`bench/export-check.txt`). Gatekeeper on a downloaded copy and a Mac without the .NET SDK: **NOT VERIFIED** |
 | 14 | README documents Windows SmartScreen and the macOS quarantine step | DOC | README "Running an unsigned build" |
 | 15 | Callsigns never repeat within a day | TEST | `A_day_deck_never_repeats_a_callsign_in_4096_draws`, `Callsigns_already_used_today_are_skipped_after_a_restart`, and the reroll test (a rerolled-away name stays retired) |
-| 16 | Windows and Linux exports | Linux RUN (headless, emulated container); Windows NOT VERIFIED | exported; Windows file layout checked only (`bench/export-check.txt`) |
+| 16 | Windows and Linux exports | RUN headless by a bot on GitHub virtual machines (27 Dec 2026); no display or person | `bench/export-check-ci.txt`; earlier: `bench/export-check.txt` |
