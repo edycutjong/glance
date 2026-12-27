@@ -15,7 +15,7 @@ This is a taste in the browser. The real game is a desktop build. To watch it in
 ## 3 minutes, the real game
 
 1. Download the [latest release](https://github.com/edycutjong/glance/releases/latest) for macOS, Windows or Linux and unzip it (on Windows, Extract All first). The builds are unsigned: [how to open them](README.md#running-an-unsigned-build).
-2. Start it. It opens fullscreen; for a window, start it from a terminal with `-- --windowed`.
+2. Start it. It is set to open fullscreen (not yet run on a real display); for a window, start it from a terminal with `-- --windowed`.
 3. Click once. Keep the cursor in the ring for 60 seconds and click when amber flashes at the edge or in the minimap box.
 4. Read your Field Map. With a second monitor, the leaderboard opens there by itself. Quit with **Ctrl+Shift+Q**.
 
