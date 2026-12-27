@@ -1,5 +1,5 @@
-# dotnet test glance.sln -warnaserror at commit 5684f79 (src identical to HEAD on 2026-12-20; src/Glance.Game changed later for the b-roll, see bench/loop-p2c.txt and bench/tests-p2c.txt), Apple M1 Max, Godot 4.8 mono, .NET 10, 2026-12-20
-Test run for /Users/edycu/Hackathon/devpost/devpost-cloud9/glance/build/tests/Glance.Core.Tests/bin/Debug/net10.0/Glance.Core.Tests.dll (.NETCoreApp,Version=v10.0)
+# dotnet test glance.sln -warnaserror at commit 5684f79 (src identical to HEAD on 2026-12-20; src/Glance.Game changed later for the b-roll, see bench/loop-p2c.txt and bench/tests-p2c.txt), Apple M1 Max, Godot 4.8 mono, .NET 10, 2026-12-20 (the local checkout path in line 2 was replaced by <repo> before publishing, 2026-12-24)
+Test run for <repo>/tests/Glance.Core.Tests/bin/Debug/net10.0/Glance.Core.Tests.dll (.NETCoreApp,Version=v10.0)
 A total of 1 test files matched the specified pattern.
 
 Passed!  - Failed:     0, Passed:   238, Skipped:     0, Total:   238, Duration: 3 s - Glance.Core.Tests.dll (net10.0)

@@ -117,7 +117,7 @@ public class EvidenceTests
     {
         var f = Find(6, 5, 7, 6);
         Assert.Equal(FindingKind.EvenField, f.Kind);
-        Assert.Equal("Even field this run: no corner stood out (6 · 5 · 7 · 6 of 8 flares each)", f.Sentence());
+        Assert.Equal("Even field this run: no corner stood out (every corner caught 5 to 7 of 8 flares)", f.Sentence());
     }
 
     [Fact]

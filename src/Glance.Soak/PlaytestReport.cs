@@ -7,7 +7,7 @@ namespace Glance.Soak;
 /// <summary>
 /// `--playtest-report DIR [--day YYYY-MM-DD]`: prints one Markdown row per stored run of that day, measured from the
 /// run's own files (score, finding, first hit from the replayed trace, replay gap from events.jsonl), for the human
-/// to paste beside their notes in submission/playtest.md. Prints aggregates of the booth's own runs only.
+/// to paste beside their notes in the playtest sheet. Prints aggregates of the booth's own runs only.
 /// </summary>
 public static class PlaytestReport
 {

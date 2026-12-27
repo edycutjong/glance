@@ -29,7 +29,7 @@ body{font-family:'Atkinson Hyperlegible','Helvetica Neue',Arial,sans-serif;paddi
 <div class="diagram-container">
 <svg viewBox="0 0 1280 1488" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc">
   <title id="architecture-title">GLANCE architecture: one process, two windows</title>
-  <desc id="architecture-desc">One run&#x27;s path: mouse clicks enter the Godot play window, which timestamps them for the engine-free core; the core scores the run at 60 seconds, the shell saves it with fsync to a local score folder, and the leaderboard window in the same process reads the same store object and shows it on monitor 2 with no network. Below, a zoom into Run.Replay: the serialized trace of the fixed demo bot run (seed 20261226) rebuilds the same Field Map and the same score, 487; window 2 redraws today&#x27;s best human run the same way, from its stored trace.</desc>
+  <desc id="architecture-desc">One run&#x27;s path: mouse clicks enter the Godot play window, which timestamps them for the engine-free core; the core scores the run at 60 seconds, the shell saves it with fsync to a local score folder, and the leaderboard window in the same process reads the same store object and shows it on monitor 2 with no network. Below, a zoom into Run.Replay: the serialized trace of the fixed demo bot run (seed 20261226) rebuilds the same Field Map and the same score, 487; the play window&#x27;s attract screen redraws today&#x27;s best human run the same way, from its stored trace.</desc>
   <defs>
     <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
       <path d="M 24,0 H 0 V 24" fill="none" stroke="#262A27" stroke-width="0.6" opacity="0.55"/>
@@ -472,13 +472,13 @@ body{font-family:'Atkinson Hyperlegible','Helvetica Neue',Arial,sans-serif;paddi
   <text x="676" y="1331.75" class="f-mono" font-size="11" fill="#8E9087">Run.Replay on its JSON trace · bench/replay-demo.txt</text>
   <text x="640" y="1179.88" class="f-display" font-size="80" fill="#ECE7D6" text-anchor="middle">=</text>
   <circle cx="70.0" cy="1362.8" r="5" fill="#FFB020" stroke="none" stroke-width="1.0"/>
-  <text x="84" y="1367.75" class="f-body" font-size="14" fill="#8E9087">flare noticed: its best reaction time, ms</text>
-  <circle cx="359.0" cy="1362.8" r="5" fill="none" stroke="#666A66" stroke-width="1.2"/>
-  <circle cx="359.0" cy="1362.8" r="1.8" fill="#666A66" stroke="none" stroke-width="1.0"/>
-  <text x="373" y="1367.75" class="f-body" font-size="14" fill="#8E9087">never noticed: —</text>
-  <rect x="503" y="1356.75" width="12" height="12" rx="0" fill="none" stroke="rgba(142,144,135,0.700)" stroke-width="1.0"/>
-  <text x="523" y="1367.75" class="f-body" font-size="14" fill="#8E9087">corner box: the minimap&#x27;s 4 spots</text>
-  <text x="1216" y="1367.75" class="f-bold" font-size="14" fill="#ECE7D6" text-anchor="end">window 2 redraws today&#x27;s best human run this way</text>
+  <text x="84" y="1367.75" class="f-body" font-size="14" fill="#8E9087">flare noticed: briefest flare caught there, ms</text>
+  <circle cx="388.0" cy="1362.8" r="5" fill="none" stroke="#666A66" stroke-width="1.2"/>
+  <circle cx="388.0" cy="1362.8" r="1.8" fill="#666A66" stroke="none" stroke-width="1.0"/>
+  <text x="402" y="1367.75" class="f-body" font-size="14" fill="#8E9087">never noticed: —</text>
+  <rect x="532" y="1356.75" width="12" height="12" rx="0" fill="none" stroke="rgba(142,144,135,0.700)" stroke-width="1.0"/>
+  <text x="552" y="1367.75" class="f-body" font-size="14" fill="#8E9087">corner box: the minimap&#x27;s 4 spots</text>
+  <text x="1216" y="1367.75" class="f-bold" font-size="14" fill="#ECE7D6" text-anchor="end">the attract screen redraws today&#x27;s best human run this way</text>
   <rect x="248" y="176" width="168" height="16" rx="2" fill="#0E100F" stroke="none" stroke-width="1.0" class="mask"/>
   <text x="256" y="188" class="f-mono" font-size="12" fill="#ECE7D6" letter-spacing="0.16em">ONE GODOT PROCESS</text>
   <rect x="548" y="176" width="644" height="16" rx="2" fill="#0E100F" stroke="none" stroke-width="1.0" class="mask"/>

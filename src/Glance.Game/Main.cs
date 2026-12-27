@@ -39,6 +39,7 @@ public partial class Main : Node2D
     private bool _single;
     private int _secondScreen = -2; // -2 = auto
     private string? _keyTestDir;
+    private string? _uiTestDir;
     private string? _recordDir;
     private double _lingerSeconds;
     private Window? _boardWindow;
@@ -104,6 +105,9 @@ public partial class Main : Node2D
                     break;
                 case "--selftest-keys" when i + 1 < args.Length:
                     _keyTestDir = args[++i];
+                    break;
+                case "--selftest-ui" when i + 1 < args.Length:
+                    _uiTestDir = args[++i];
                     break;
                 case "--frametimes" when i + 1 < args.Length:
                     _frameCsv = args[++i];
@@ -173,6 +177,11 @@ public partial class Main : Node2D
             {
                 Directory.CreateDirectory(_keyTestDir);
                 game.SelfTestKeys(_keyTestDir);
+            }
+            if (_uiTestDir is not null)
+            {
+                Directory.CreateDirectory(_uiTestDir);
+                game.SelfTestUi(_uiTestDir);
             }
             if (_lingerSeconds > 0)
             {

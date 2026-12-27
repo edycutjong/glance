@@ -1,0 +1,6 @@
+export check 2026-12-24T16:47:30Z commit=8357268 godot=4.8.stable.mono.official.6b1d9928d
+macOS: zip 128M, runtime+assembly entries (coreclr/hostfxr/CoreLib/Glance.*): 10
+macOS: PASS exported app ran 1 bot session headless, score=487, BOT MATCH, LOOP PASS (this Mac has the .NET SDK installed; a Mac without it is untested)
+macOS windowed: PASS exported app opened a real window (OpenGL API 4.1 Metal ), 1 bot session at fixed 1/60 s steps, score=487, LOOP PASS (not a human-input run)
+Windows: LAYOUT OK (PE32+ executable (GUI) x86-64, for MS Wi); NOT RUN: no Windows machine available to the build
+Linux: PASS exported x86-64 binary ran 1 bot session headless in an emulated Ubuntu 24.04 container (needs libicu; no display, no GPU), score=487, BOT MATCH, LOOP PASS; real Linux hardware untested

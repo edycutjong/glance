@@ -1,0 +1,13 @@
+# GLANCE H2 scene soak — 2026-12-24T13:40Z, commit 3fb7aa1-dirty, Apple M1 Max, macOS 27.2.1, 4.8.stable.mono.official.6b1d9928d, dotnet 10.0.405
+# "-dirty" = the uncommitted README/docs edits of the P4b round; `git status -- src` was empty, so src/ = fc11832 (the final src).
+# headless (dummy renderer: nothing is drawn), fixed 1/60 s steps, 1000 sessions (the H1 profile proportions, own seeded draw: median/novice/strong/blind/clicker/rhythm/walk-away/hesitant/noisy; Again and idle-timeout resets alternate), exit code 0, wall 45 s
+H2 control: a freshly opened store on the scene's own leaderboard directory holds 961 entries in 1295.1 KB (1380 B/entry)
+H2: 1000 sessions sampled (961 recorded runs + 39 aborted walk-aways) · LOOP PASS sessions=1000 mismatches=0 back_in_attract=true live_run=False · BOT MATCH 961 / MISMATCH 0 (scene result == the bot's own Core run)
+H2 M1 as originally written (raw managed heap): FAIL — heap(100)=1.281 MB, heap(1000)=3.672 MB, slope 1278.2 B/session (limits: +5 MB, 1,024 B/session); includes the board's own in-memory entries
+H2 M1 managed heap (amended: net of the board's own entries at 1380 B/entry, measured in this run) PASS — net slope -51.6 B/session (limit 1,024), net growth sessions 100→1000 1278.1 KB (limit 5,120)
+H2 M2 resident set PASS — RSS(100)=263.1 MB, RSS(1000)=267.4 MB (ratio 1.016, limit 1.10; growth 4.3 MB, limit 50)
+H2 M3 Godot object hygiene PASS — orphan nodes after every reset: max 0 over 1000 resets; objects session 10=1758 → session 1000=1758; resources 6 → 6; nodes 4 → 4 (limit: within 1%)
+H2 M4 reset time (headless wall clock of the reset frame: Result-exit/abort trigger -> next interactive state) PASS — all paths p95=5.60 ms (limit 250), max=26.84 ms (limit 1,000); abort n=39 p95=0.14 max=0.44 ms; again n=477 p95=5.79 max=17.96 ms; idle-timeout n=484 p95=0.07 max=26.84 ms. Headless: nothing is drawn, so this is state + store + painter work, not rendering (H3 measures the drawn frame)
+H2 M9 errors PASS — 0 Godot ERROR / unhandled-exception lines in the log
+H2 board (scene's own writes; the full M7 recomputation is H1's) PASS — 961 entries == 961 SAVED log lines, 0 unparseable lines, 0 duplicate ids, 961 traces
+H2 verdict: PASS

@@ -13,7 +13,7 @@ public static class Tokens
     public static readonly Color Muted = new("#8E9087");
     /// <summary>State: an unseen spot.</summary>
     public static readonly Color Before = new("#666A66");
-    /// <summary>State: a noticed flare / measured spot.</summary>
+    /// <summary>State: a flare, a catch, a noticed spot.</summary>
     public static readonly Color After = new("#FFB020");
     /// <summary>The single red-ink finding: named-corner bracket, false-alarm tick, stamps.</summary>
     public static readonly Color Alert = new("#E5484D");

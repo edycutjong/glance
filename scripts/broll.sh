@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Cut a recorded session (scripts/record-broll.sh) into docs/broll.gif (README, seamless loop, no sound) and an MP4
-# master with the game's own sound (for the X post: the kitchen converts it with x_video.py).
+# master with the game's own sound (for the X post: converted separately).
 # Usage: scripts/broll.sh <run-dir> <out-dir> [gif|x|both]
 set -euo pipefail
 cd "$(dirname "$0")/.."

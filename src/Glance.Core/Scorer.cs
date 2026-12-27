@@ -28,13 +28,15 @@ public sealed record Finding(FindingKind Kind, Corner? Corner, IReadOnlyList<Cor
     /// <summary>The one counted sentence of the Field Map (always "this run", n always shown).</summary>
     public string Sentence()
     {
-        var counts = string.Join(" · ", Corners.Select(c => c.Hits.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         switch (Kind)
         {
             case FindingKind.TooFew:
                 return "Too few flares noticed to compare corners";
             case FindingKind.EvenField:
-                return $"Even field this run: no corner stood out ({counts} of 8 flares each)";
+                var lo = Corners.Min(c => c.Hits);
+                var hi = Corners.Max(c => c.Hits);
+                var span = lo == hi ? lo.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{lo} to {hi}");
+                return $"Even field this run: no corner stood out (every corner caught {span} of 8 flares)";
             default:
                 var q = (int)Corner!.Value;
                 var here = Corners[q];

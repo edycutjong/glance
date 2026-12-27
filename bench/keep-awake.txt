@@ -1,0 +1,80 @@
+# keep-awake check; game code: the working tree committed as fc11832 right after these runs (runs 19:32-19:35 WIB, commit 19:36:45; no src edit in between); macOS (Darwin 27.2.0), Apple M1 Max, 2026-12-24
+# `pmset -g assertions | grep -iE 'glance|godot'` sampled every 3 s (25 samples, local time below) while
+# `scripts/capture.sh <dir> median 20261226 --sessions 2 --second-screen 1` ran the game windowed at 1920x1080.
+# 24 of 25 samples show the Godot process holding PreventUserIdleDisplaySleep named "GLANCE"
+# (the first sample was taken before the game had started). project.godot does not set
+# display/window/energy_saving/keep_screen_on, so Godot's default (true) applies.
+# Not checked: Windows, Linux, a whole booth day, screensavers.
+19:32:48
+19:32:51
+   pid 53041(Godot): 00:00:00 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:32:54
+   pid 53041(Godot): 00:00:03 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:32:57
+   pid 53041(Godot): 00:00:06 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:01
+   pid 53041(Godot): 00:00:09 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:04
+   pid 53041(Godot): 00:00:12 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:07
+   pid 53041(Godot): 00:00:15 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:10
+   pid 53041(Godot): 00:00:18 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:13
+   pid 53041(Godot): 00:00:21 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:16
+   pid 53041(Godot): 00:00:24 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:19
+   pid 53041(Godot): 00:00:27 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:22
+   pid 53041(Godot): 00:00:30 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:25
+   pid 53041(Godot): 00:00:34 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:28
+   pid 53041(Godot): 00:00:37 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:31
+   pid 53041(Godot): 00:00:40 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:34
+   pid 53041(Godot): 00:00:43 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:37
+   pid 53041(Godot): 00:00:46 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:40
+   pid 53041(Godot): 00:00:49 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:43
+   pid 53041(Godot): 00:00:52 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:46
+   pid 53041(Godot): 00:00:55 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:49
+   pid 53041(Godot): 00:00:58 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:52
+   pid 53041(Godot): 00:01:01 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:55
+   pid 53041(Godot): 00:01:04 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:33:58
+   pid 53041(Godot): 00:01:07 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
+19:34:01
+   pid 53041(Godot): 00:01:10 PreventUserIdleDisplaySleep named: "GLANCE"
+	Details: Godot Engine running with display/window/energy_saving/keep_screen_on = true
