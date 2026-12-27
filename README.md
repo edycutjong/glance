@@ -13,7 +13,7 @@
   [![X post](https://img.shields.io/badge/X-Launch_post-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/edycutjong/status/2137129887198745033)
   [![For judges](https://img.shields.io/badge/⏱️_For_judges-30_seconds-f59e0b?style=for-the-badge)](https://glance.edycu.dev/judge/)
   [![Architecture](https://img.shields.io/badge/🏗️_Architecture-as_built-8b5cf6?style=for-the-badge)](https://glance.edycu.dev/architecture.html)
-  [![Cloud9 x JetBrains](https://img.shields.io/badge/Devpost-Sky's_the_Limit_2026-003e54?style=for-the-badge)](https://cloud9.devpost.com/)
+  [![Devpost project](https://img.shields.io/badge/Devpost-Sky's_the_Limit_2026-003e54?style=for-the-badge&logo=devpost&logoColor=white)](https://devpost.com/software/glance-5gtwqd)
 
   <br/>
 
