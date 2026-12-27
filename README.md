@@ -9,6 +9,7 @@
   [![Download](https://img.shields.io/badge/🎮_Download-macOS_·_Windows_·_Linux-ffb020?style=for-the-badge)](https://github.com/edycutjong/glance/releases/latest)
   [![Booth page](https://img.shields.io/badge/👁️_Try_the_edge-in_your_browser-06b6d4?style=for-the-badge)](https://glance.edycu.dev/#try)
   [![Demo video](https://img.shields.io/badge/🎬_Demo-Video-ef4444?style=for-the-badge)](https://youtu.be/A0fsu1faHwk)
+  [![dev.to article](https://img.shields.io/badge/dev.to-Article-0A0A0A?style=for-the-badge&logo=devdotto&logoColor=white)](https://dev.to/edycutjong/24-passing-tests-merged-unreviewed-six-minutes-later-the-ais-own-crash-tests-found-two-bugs-5a6)
   [![X post](https://img.shields.io/badge/X-Launch_post-000000?style=for-the-badge&logo=x&logoColor=white)](https://x.com/edycutjong/status/2137129887198745033)
   [![For judges](https://img.shields.io/badge/⏱️_For_judges-30_seconds-f59e0b?style=for-the-badge)](https://glance.edycu.dev/judge/)
   [![Architecture](https://img.shields.io/badge/🏗️_Architecture-as_built-8b5cf6?style=for-the-badge)](https://glance.edycu.dev/architecture.html)

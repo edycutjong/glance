@@ -2,7 +2,7 @@
 
 This is GLANCE's write-up for **Best AI-Powered Workflow Story**. It covers what JetBrains Junie did, where it was wrong, and what we changed because of it. If our records do not show something, it is not here.
 
-GLANCE is a 60-second booth game about noticing things at the edge of your screen ([website](https://glance.edycu.dev/), [video](https://youtu.be/A0fsu1faHwk)). A booth game has one job above all others: when somebody finishes a run, their score must be there afterwards. So the story is about the save files.
+GLANCE is a 60-second booth game about noticing things at the edge of your screen ([website](https://glance.edycu.dev/), [video](https://youtu.be/A0fsu1faHwk), [the article version of this story](https://dev.to/edycutjong/24-passing-tests-merged-unreviewed-six-minutes-later-the-ais-own-crash-tests-found-two-bugs-5a6)). A booth game has one job above all others: when somebody finishes a run, their score must be there afterwards. So the story is about the save files.
 
 ## The story in one minute
 
