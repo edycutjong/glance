@@ -208,7 +208,7 @@ jobs:
           URL: ${{ steps.pages.outputs.page_url }}
         run: |
           set -euo pipefail
-          for p in "" architecture.html; do
+          for p in "" architecture.html judge/; do
             curl -sSfL --retry 6 --retry-delay 5 --retry-all-errors "${URL%/}/$p" -o page.html
             grep -q GLANCE page.html && echo "OK ${URL%/}/$p"
           done
