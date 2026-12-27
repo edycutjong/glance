@@ -15,7 +15,7 @@
 html,body{background:#0E100F;color:#ECE7D6}
 body{font-family:'Atkinson Hyperlegible','Helvetica Neue',Arial,sans-serif;padding:32px 24px;display:flex;flex-direction:column;align-items:center;gap:16px}
 .diagram-container{width:100%;max-width:1280px;overflow-x:auto}
-.diagram-container svg{display:block;width:100%;min-width:1280px;height:auto}
+.diagram-container svg{display:block;width:100%;min-width:760px;height:auto}
 .caption{max-width:1280px;width:100%;font-size:14px;line-height:1.5;color:#8E9087}
 .caption code{font-family:'IBM Plex Mono','SF Mono',Menlo,monospace;font-size:13px;color:#ECE7D6}
 @media print{.diagram-container{overflow:visible}.diagram-container svg{min-width:0}}
@@ -527,9 +527,9 @@ body{font-family:'Atkinson Hyperlegible','Helvetica Neue',Arial,sans-serif;paddi
 </div>
 <p class="caption">Every code box names its source file in <code>src/</code>; every number in the reliability box is a file in
 <code>bench/</code> (<code>offline-proof.txt</code> and <code>persistence-p1f.txt</code> at commit 573de8e, <code>loop-p1f.txt</code>
-and <code>tests-p1f.txt</code> at 5684f79; <code>src/</code> is unchanged since). The replay band's left map is the fixed demo bot
+and <code>tests-p1f.txt</code> at 5684f79; later re-runs are listed in the README). The replay band's left map is the fixed demo bot
 run as played (<code>bench/demo-run.json</code>, seed 20261226); the right map is drawn from what <code>Run.Replay</code> returned
 for that run's serialized trace (<code>bench/replay-demo.txt</code>): score 487 and all 28 per-spot entries (22 times, 6 misses) identical. Both use the game's own field geometry and
-Field Map glyphs. The 50/50 is the soak's determinism check on 50 sampled bot runs (<code>bench/soak-h1-summary.txt</code>, M10).</p>
+Field Map glyphs. The 50/50 is the soak's determinism check on 50 sampled bot runs (<code>bench/soak-h1-summary.txt</code>, M10). <a href="./" style="color:#FFB020">Booth page</a> · <a href="https://github.com/edycutjong/glance" style="color:#FFB020">Source on GitHub</a></p>
 </body>
 </html>
