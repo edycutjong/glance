@@ -54,7 +54,7 @@ CUE = dict(
     stamped=2.20, every3000=5.05,                                                # vo05
     paints=2.50, today=7.35, windows=10.25, recorded=13.96,                      # vo06
     h1=2.41, h2=5.22, h3=7.53, amended=11.24, fail=14.16,                        # vo08
-    j3=2.94, j3bugs=4.62, j3code=6.04, j6=10.21, j4=13.74, claude=17.56,         # vo09
+    j3=2.94, j3bugs=4.62, j3code=6.04, j6=10.21, j4=13.74,                       # vo09
 )
 SEED_MAIN, SEED_SPAM = 20261227, 20261226
 
@@ -581,7 +581,7 @@ def s_hook(c, lt):
     footer(c, FOOT_MAIN)
 
 
-PREMISE_T0, BOARD_T0, CLAUDE_T0 = 46.4, 52.5, 24.0   # stretches of the run used once each (the hook has 33.6-42.6 s)
+PREMISE_T0, BOARD_T0 = 46.4, 52.5   # stretches of the run used once each (the hook has 33.6-42.6 s)
 
 
 def s_premise(c, lt, dur):
@@ -1031,11 +1031,10 @@ def j6_fixes() -> list[str]:
 
 def s_junie(c, lt, dur):
     main = recs()[0]
-    pa, pb, pc, pd = 0.35, LEAD + CUE["j6"], LEAD + CUE["j4"], LEAD + CUE["claude"]
-    out = 1 - smooth((lt - pd) / 0.3)
-    text(c, (120, 172), "JETBRAINS", "disp", 64, MUTED, smooth(lt / 0.3) * out)
-    text(c, (120, 318), "JUNIE", "disp", 132, INK, smooth((lt - 0.08) / 0.3) * out)
-    text(c, (120, 362), "Junie CLI 26.11.4 · 5 real tasks", "monor", 24, MUTED, smooth((lt - 0.2) / 0.3) * out)
+    pa, pb, pc, pd = 0.35, LEAD + CUE["j6"], LEAD + CUE["j4"], dur + 1   # the last panel holds into the dissolve
+    text(c, (120, 172), "JETBRAINS", "disp", 64, MUTED, smooth(lt / 0.3))
+    text(c, (120, 318), "JUNIE", "disp", 132, INK, smooth((lt - 0.08) / 0.3))
+    text(c, (120, 362), "Junie CLI 26.11.4 · 5 real tasks", "monor", 24, MUTED, smooth((lt - 0.2) / 0.3))
     x0 = 640
 
     def panel_alpha(t0, t1):
@@ -1086,19 +1085,7 @@ def s_junie(c, lt, dur):
         if im is not None:
             paste(c, im, (x0, 280, 1040, 585), dim=a)
             text(c, (x0, 900), f"inset: the second screen of the bot run (seed {SEED_MAIN})", "monor", 21, FINE, a)
-    a = smooth((lt - pd) / 0.3)
-    if a > 0:                                        # over the game: most of the code came from a tool that is not JetBrains'
-        n = main_marks()["playing"] + int(round((CLAUDE_T0 + lt - pd) * SRC))
-        paste(c, main.frame("g", n), FULL, dim=0.55 * a)
-        lay = layer()
-        ImageDraw.Draw(lay).rectangle([FULL[0], 700, FULL[0] + FULL[2], 905], fill=BG + (int(225 * a),))
-        over(c, lay)
-        text(c, (FULL[0] + 48, 790), "MOST OF THE CODE: CLAUDE CODE", "disp", 84, INK, a)
-        text(c, (FULL[0] + 48, 840), "not a JetBrains tool", "mono", 28, AMBER, a)
-        text(c, (FULL[0] + 48, 880), "docs/JUNIE-LOG.md: each task, and where Junie was wrong", "monor", 25, MUTED, a)
     push(c, 1 + 0.03 * lt / dur, 960, 540)
-    if a > 0:
-        footer(c, FOOT_MAIN)
 
 
 def s_end(c, lt, dur):
@@ -1113,7 +1100,7 @@ def s_end(c, lt, dur):
     text(c, (x, 522), "notice least?", "body", 44, INK, smooth((lt - 0.45) / 0.4))
     text(c, (x, 610), "github.com/edycutjong/glance", "mono", 30, INK, smooth((lt - 0.8) / 0.4))
     text(c, (x, 662), "try the edge: 4 flares in your browser", "monor", 24, MUTED, smooth((lt - 0.9) / 0.4))
-    text(c, (x, 700), "edycutjong.github.io/glance", "mono", 30, INK, smooth((lt - 0.95) / 0.4))
+    text(c, (x, 700), "glance.edycu.dev", "mono", 30, INK, smooth((lt - 0.95) / 0.4))
     text(c, (x, 774), "Godot 4 · C# · offline · MIT", "monor", 24, MUTED, smooth((lt - 1.0) / 0.4))
     text(c, (W / 2, 960), "made for the Cloud9 x JetBrains hackathon", "monor", 24, FINE, smooth((lt - 1.2) / 0.4), anchor="ms")
     if lt > dur - 0.8:
